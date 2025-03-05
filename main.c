@@ -21,6 +21,12 @@ void liftrlimit()
 void liftrlimit() {}
 #endif
 
+// Array used to specify long-form command line options
+// Each element is a struct with three fields:
+// 1. The long-form option name
+// 2. Whether the option requires an argument
+// 3. The option's short-form equivalent (or a unique integer if no short-form equivalent exists)
+// The array must be terminated with an element containing all zeros (as sentinel)
 static ko_longopt_t long_options[] = {
 	{ "bucket-bits",    ko_required_argument, 300 },
 	{ "mb-size",        ko_required_argument, 'K' },
@@ -93,11 +99,14 @@ static ko_longopt_t long_options[] = {
 	{ 0, 0, 0 }
 };
 
+// Function used to parse numerical strings that include suffixes as k,m,g and convert them to integers
 static inline int64_t mm_parse_num2(const char *str, char **q)
 {
 	double x;
 	char *p;
-	x = strtod(str, &p);
+	// Convert string to double and p points to the first character not converted (if you have 100k then p will point to k)
+	x = strtod(str, &p);	
+	// Check if the character pointed by p is 'G', 'M' or 'K' and multiply x by 1e9, 1e6 or 1e3 respectively
 	if (*p == 'G' || *p == 'g') x *= 1e9, ++p;
 	else if (*p == 'M' || *p == 'm') x *= 1e6, ++p;
 	else if (*p == 'K' || *p == 'k') x *= 1e3, ++p;
@@ -110,6 +119,7 @@ static inline int64_t mm_parse_num(const char *str)
 	return mm_parse_num2(str, 0);
 }
 
+// Function used to ensure that only valid "yes" or "no" arguments are accepted for the specified long_option
 static inline void yes_or_no(mm_mapopt_t *opt, int64_t flag, int long_idx, const char *arg, int yes_to_set)
 {
 	if (yes_to_set) {
@@ -125,6 +135,7 @@ static inline void yes_or_no(mm_mapopt_t *opt, int64_t flag, int long_idx, const
 
 int main(int argc, char *argv[])
 {
+	// String containing all the short-form options that minimap2 accepts (if an option requires an argument, a colon is added after the option)
 	const char *opt_str = "2aSDw:k:K:t:r:f:Vv:g:G:I:d:XT:s:x:Hcp:M:n:z:A:B:b:O:E:m:N:Qu:R:hF:LC:yYPo:e:U:J:";
 	ketopt_t o = KETOPT_INIT;
 	mm_mapopt_t opt;
@@ -137,26 +148,31 @@ int main(int argc, char *argv[])
 
 	mm_verbose = 3;
 	liftrlimit();
-	mm_realtime0 = realtime();
-	mm_set_opt(0, &ipt, &opt);
+	mm_realtime0 = realtime();	// Get the current time in seconds
+	mm_set_opt(0, &ipt, &opt);	// Function used to set the values for the index and mapping options -> since the first argument is 0, the default values are used
 
+	// ketopt -> used to parse command line options
+	// The function returns the next option character found in the command line
+	// Continue parsing the command line until all options have been processed
 	while ((c = ketopt(&o, argc, argv, 1, opt_str, long_options)) >= 0) { // test command line options and apply option -x/preset first
-		if (c == 'x') {
-			if (mm_set_opt(o.arg, &ipt, &opt) < 0) {
+		if (c == 'x') {  // -x: preset, option used to apply a preset by the user
+			if (mm_set_opt(o.arg, &ipt, &opt) < 0) {	// Indicates that the preset is not valid/unrecognized
 				fprintf(stderr, "[ERROR] unknown preset '%s'\n", o.arg);
 				return 1;
 			}
-		} else if (c == ':') {
+		} else if (c == ':') {	// An option requiring an argument was provided without the argument
 			fprintf(stderr, "[ERROR] missing option argument\n");
 			return 1;
-		} else if (c == '?') {
+		} else if (c == '?') {	// Unknown option was encountered
 			fprintf(stderr, "[ERROR] unknown option in \"%s\"\n", argv[o.i - 1]);
 			return 1;
 		}
 	}
-	o = KETOPT_INIT;
-
+	o = KETOPT_INIT;	// Reset the ketopt_t structure to its initial state
+	
+	// Continue parsing the command line options
 	while ((c = ketopt(&o, argc, argv, 1, opt_str, long_options)) >= 0) {
+		// Short-form options, the corresponding values are parsed and stored in the appropriate variables
 		if (c == 'w') ipt.w = atoi(o.arg);
 		else if (c == 'k') ipt.k = atoi(o.arg);
 		else if (c == 'H') ipt.flag |= MM_I_HPC;
@@ -205,6 +221,7 @@ int main(int argc, char *argv[])
 				}
 			}
 		}
+		// Long-form options, the corresponding values are parsed and stored in the appropriate variables
 		else if (c == 300) ipt.bucket_bits = atoi(o.arg); // --bucket-bits
 		else if (c == 302) opt.seed = atoi(o.arg); // --seed
 		else if (c == 303) mm_dbg_flag |= MM_DBG_NO_KALLOC; // --no-kalloc
@@ -318,20 +335,29 @@ int main(int argc, char *argv[])
 			opt.e = opt.e2 = strtol(o.arg, &s, 10);
 			if (*s == ',') opt.e2 = strtol(s + 1, &s, 10);
 		}
-	}
+	} //ENDWHILE
+
+	// Check if the --splice option is used with --frag (conflicting options, cannot be used together)
 	if ((opt.flag & MM_F_SPLICE) && (opt.flag & MM_F_FRAG_MODE)) {
 		fprintf(stderr, "[ERROR]\033[1;31m --splice and --frag should not be specified at the same time.\033[0m\n");
 		return 1;
 	}
+	
+	// Check if the fnw is not set (-d) and if the MM_F_CIGAR flag is not set (--cs output in PAF format)
 	if (!fnw && !(opt.flag&MM_F_CIGAR))
-		ipt.flag |= MM_I_NO_SEQ;
+		ipt.flag |= MM_I_NO_SEQ;	// Set the MM_I_NO_SEQ flag in the index options (no sequence data be included in the output)
+	
+	// Validations checks on the options
 	if (mm_check_opt(&ipt, &opt) < 0)
 		return 1;
+
+	// Check if best_n is set to 0 and in this case, adjust it to the previous value	
 	if (opt.best_n == 0) {
 		fprintf(stderr, "[WARNING]\033[1;31m changed '-N 0' to '-N %d --secondary=no'.\033[0m\n", old_best_n);
 		opt.best_n = old_best_n, opt.flag |= MM_F_NO_PRINT_2ND;
 	}
 
+	// Display the help message if the help option is set or when the program is invoked without necessary arguments
 	if (argc == o.ind || fp_help == stdout) {
 		fprintf(fp_help, "Usage: minimap2 [options] <target.fa>|<target.idx> [query.fa] [...]\n");
 		fprintf(fp_help, "Options:\n");
@@ -388,6 +414,8 @@ int main(int argc, char *argv[])
 		fprintf(fp_help, "\nSee `man ./minimap2.1' for detailed description of these and other advanced command-line options.\n");
 		return fp_help == stdout? 0 : 1;
 	}
+
+	// TODO: M'he quedat AQUÍ
 
 	if ((opt.flag & MM_F_SR) && argc - o.ind > 3) {
 		fprintf(stderr, "[ERROR] incorrect input: in the sr mode, please specify no more than two query files.\n");
