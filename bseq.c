@@ -86,8 +86,8 @@ mm_bseq1_t *mm_bseq_read3(mm_bseq_file_t *fp, int64_t chunk_size, int with_qual,
 	*n_ = 0;
 	if (fp->s.seq) {
 		kv_resize(mm_bseq1_t, 0, a, 256);
-		kv_push(mm_bseq1_t, 0, a, fp->s);
-		size = fp->s.l_seq;
+		kv_push(mm_bseq1_t, 0, a, fp->s);	// push the first sequence
+		size = fp->s.l_seq;	// update the size variable with the length of the first sequence
 		memset(&fp->s, 0, sizeof(mm_bseq1_t));
 	}
 	while ((ret = kseq_read(ks)) >= 0) {
@@ -96,7 +96,8 @@ mm_bseq1_t *mm_bseq_read3(mm_bseq_file_t *fp, int64_t chunk_size, int with_qual,
 		if (a.m == 0) kv_resize(mm_bseq1_t, 0, a, 256);
 		kv_pushp(mm_bseq1_t, 0, a, &s);
 		kseq2bseq(ks, s, with_qual, with_comment);
-		size += s->l_seq;
+		size += s->l_seq;	// update the size variable with the length of the current sequence
+		// If the size variable is greater than or equal to the chunk size, break the loop
 		if (size >= chunk_size) {
 			if (frag_mode && a.a[a.n-1].l_seq < CHECK_PAIR_THRES) {
 				while ((ret = kseq_read(ks)) >= 0) {

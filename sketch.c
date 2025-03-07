@@ -76,6 +76,7 @@ static inline int tq_shift(tiny_queue_t *q)
  */
 void mm_sketch(void *km, const char *str, int len, int w, int k, uint32_t rid, int is_hpc, mm128_v *p)
 {
+	// mm128_t is a struct with two 64-bit integers -> x: hashValue and y: referenceID, position, strand
 	uint64_t shift1 = 2 * (k - 1), mask = (1ULL<<2*k) - 1, kmer[2] = {0,0};
 	int i, j, l, buf_pos, min_pos, kmer_span = 0;
 	mm128_t buf[256], min = { UINT64_MAX, UINT64_MAX };
@@ -86,12 +87,13 @@ void mm_sketch(void *km, const char *str, int len, int w, int k, uint32_t rid, i
 	memset(&tq, 0, sizeof(tiny_queue_t));
 	kv_resize(mm128_t, km, *p, p->n + len/w);
 
+	// iterate through the sequence
 	for (i = l = buf_pos = min_pos = 0; i < len; ++i) {
 		int c = seq_nt4_table[(uint8_t)str[i]];
 		mm128_t info = { UINT64_MAX, UINT64_MAX };
-		if (c < 4) { // not an ambiguous base
+		if (c < 4) { // not an ambiguous base (represents a valid nucleotide)
 			int z;
-			if (is_hpc) {
+			if (is_hpc) {	// homopolymer-compressed mode -> the seqs of identical bases are compressed into one
 				int skip_len = 1;
 				if (i + 1 < len && seq_nt4_table[(uint8_t)str[i + 1]] == c) {
 					for (skip_len = 2; i + skip_len < len; ++skip_len)
@@ -103,12 +105,14 @@ void mm_sketch(void *km, const char *str, int len, int w, int k, uint32_t rid, i
 				kmer_span += skip_len;
 				if (tq.count > k) kmer_span -= tq_shift(&tq);
 			} else kmer_span = l + 1 < k? l + 1 : k;
+			// Part of constructing the k-mer
 			kmer[0] = (kmer[0] << 2 | c) & mask;           // forward k-mer
 			kmer[1] = (kmer[1] >> 2) | (3ULL^c) << shift1; // reverse k-mer
 			if (kmer[0] == kmer[1]) continue; // skip "symmetric k-mers" as we don't know it strand
-			z = kmer[0] < kmer[1]? 0 : 1; // strand
+			z = kmer[0] < kmer[1]? 0 : 1; // strand (0: forward; 1: reverse)
 			++l;
 			if (l >= k && kmer_span < 256) {
+				// HASH CALCULATION
 				info.x = hash64(kmer[z], mask) << 8 | kmer_span;
 				info.y = (uint64_t)rid<<32 | (uint32_t)i<<1 | z;
 			}

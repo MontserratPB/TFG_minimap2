@@ -144,7 +144,7 @@ int main(int argc, char *argv[])
 	char *fnw = 0, *rg = 0, *junc_bed = 0, *fn_spsc = 0, *s, *alt_list = 0;
 	FILE *fp_help = stderr;
 	mm_idx_reader_t *idx_rdr;
-	mm_idx_t *mi;
+	mm_idx_t *mi;		// mi : Pointer to the minimap2 index
 
 	mm_verbose = 3;
 	liftrlimit();
@@ -415,95 +415,156 @@ int main(int argc, char *argv[])
 		return fp_help == stdout? 0 : 1;
 	}
 
-	// TODO: M'he quedat AQUÍ
-
+	// Check if the program is running in "sr" (short read) mode and if more than 2 query files are provided (o.ind is the index of the first non-option argument)
+	// sr mode is used to map short reads against a reference
 	if ((opt.flag & MM_F_SR) && argc - o.ind > 3) {
 		fprintf(stderr, "[ERROR] incorrect input: in the sr mode, please specify no more than two query files.\n");
 		return 1;
 	}
+
+	// Open the first file indicated (index file) and check if it was opened successfully
 	idx_rdr = mm_idx_reader_open(argv[o.ind], &ipt, fnw);
 	if (idx_rdr == 0) {
 		fprintf(stderr, "[ERROR] failed to open file '%s': %s\n", argv[o.ind], strerror(errno));
 		return 1;
 	}
+
+	// Check if the index file is not an index file (is_idx is set to 0) and if the query file is not provided
+	// If is_idx is set to 0, the index file is the reference database file and the query file is required
+	// If the query file is not provided, an error message is displayed (missing input because non-option arg < 2)
 	if (!idx_rdr->is_idx && fnw == 0 && argc - o.ind < 2) {
 		fprintf(stderr, "[ERROR] missing input: please specify a query file to map or option -d to keep the index\n");
 		mm_idx_reader_close(idx_rdr);
 		return 1;
 	}
+
+	// 
 	if (opt.best_n == 0 && (opt.flag&MM_F_CIGAR) && mm_verbose >= 2)
 		fprintf(stderr, "[WARNING]\033[1;31m `-N 0' reduces alignment accuracy. Please use --secondary=no to suppress secondary alignments.\033[0m\n");
+	
+	// WHILE loop that iterates over the index
+	// mm_idx_reader_read -> used to read the index file or build the index
+	// If an index file is provided, the index is read from the file
+	// If an index file is not provided, the index is built from the reference database file
+	// The function only returns an index for part of the sequences so needs to be repeated until all sequences are readed
+	// ---------------------------------------------------------------------------------------------------
+	// ---------------------------------- mm_idx_reader_read -> SEEDING ----------------------------------
+	// ---------------------------------------------------------------------------------------------------
 	while ((mi = mm_idx_reader_read(idx_rdr, n_threads)) != 0) {
 		int ret;
+		// The prebuilt index doesn't contain sequences
 		if ((opt.flag & MM_F_CIGAR) && (mi->flag & MM_I_NO_SEQ)) {
 			fprintf(stderr, "[ERROR] the prebuilt index doesn't contain sequences.\n");
 			mm_idx_destroy(mi);
 			mm_idx_reader_close(idx_rdr);
 			return 1;
 		}
+
+		// Check if the output has to be in SAM format and if the index has only one part
+		// If the index has only one part, the SAM header is written
 		if ((opt.flag & MM_F_OUT_SAM) && idx_rdr->n_parts == 1) {
-			if (mm_idx_reader_eof(idx_rdr)) {
+			if (mm_idx_reader_eof(idx_rdr)) {	// Check if the end of the index file has been reached
 				if (opt.split_prefix == 0)
+					// Write the SAM header with the index
 					ret = mm_write_sam_hdr(mi, rg, MM_VERSION, argc, argv);
 				else
+					// Write the SAM header without the index and with the split prefix
 					ret = mm_write_sam_hdr(0, rg, MM_VERSION, argc, argv);
 			} else {
+				// Since the end of the index file has not been reached, this means that the index is a multi-part index
 				ret = mm_write_sam_hdr(0, rg, MM_VERSION, argc, argv);
 				if (opt.split_prefix == 0 && mm_verbose >= 2)
 					fprintf(stderr, "[WARNING]\033[1;31m For a multi-part index, no @SQ lines will be outputted. Please use --split-prefix.\033[0m\n");
 			}
+			// Check if the SAM header was not written successfully
+			// If the SAM header was not written successfully, the index is destroyed and the program is terminated
 			if (ret != 0) {
 				mm_idx_destroy(mi);
 				mm_idx_reader_close(idx_rdr);
 				return 1;
 			}
 		}
+
+		// Provide information about the index loading or building process
 		if (mm_verbose >= 3)
 			fprintf(stderr, "[M::%s::%.3f*%.2f] loaded/built the index for %d target sequence(s)\n",
 					__func__, realtime() - mm_realtime0, cputime() / (realtime() - mm_realtime0), mi->n_seq);
+		
+		// Check if the mapping options have been updated
 		if (argc != o.ind + 1) mm_mapopt_update(&opt, mi);
+		
+		// If the verbose level is set to 3, the index statistics will be displayed
 		if (mm_verbose >= 3) mm_idx_stat(mi);
+
+		// If a junction BED file is provided, attempt to read the file
 		if (junc_bed) {
 			mm_idx_bed_read(mi, junc_bed, 1);
+			// If the junction BED file is not loaded, a warning message is displayed
 			if (mi->I == 0 && mm_verbose >= 2)
 				fprintf(stderr, "[WARNING] failed to load the junction BED file\n");
 		}
+
+		// If a splice score file is provided, attempt to read the file
+		// The splice score file contains information about splice scores
 		if (fn_spsc) {
 			mm_idx_spsc_read(mi, fn_spsc, mm_max_spsc_bonus(&opt));
 			if (mi->spsc == 0 && mm_verbose >= 2)
 				fprintf(stderr, "[WARNING] failed to load the splice score file\n");
 		}
+
+		// If an alternative index list is provided, attempt to read the list
 		if (alt_list) mm_idx_alt_read(mi, alt_list);
+
+		// Check if query files are provided (o.ind correspond to the first non-option argument which is the reference sequence file)
 		if (argc - (o.ind + 1) == 0) {
-			mm_idx_destroy(mi);
+			mm_idx_destroy(mi);	// Destroy the index
 			continue; // no query files
 		}
-		ret = 0;
+
+		ret = 0;	// Variable used to store the return value of the mapping functions
+		// ---------------------------------------------------------------------------------------------------
+		// --------------------------------------------- ALIGNMENT -------------------------------------------
+		// ---------------------------------------------------------------------------------------------------
 		if (!(opt.flag & MM_F_FRAG_MODE)) {
+			// No --frag option is set, the query files are mapped one by one
+			// The mapping is performed by the mm_map_file function
 			for (i = o.ind + 1; i < argc; ++i) {
 				ret = mm_map_file(mi, argv[i], &opt, n_threads);
+				// Check if the mapping was not successful
 				if (ret < 0) break;
 			}
 		} else {
+			// The --frag option is set, the query files are mapped as fragments
 			ret = mm_map_file_frag(mi, argc - (o.ind + 1), (const char**)&argv[o.ind + 1], &opt, n_threads);
 		}
+
+		// Destroy the index after the mapping is completed, ensuring that memory is properly managed
 		mm_idx_destroy(mi);
+
+		// Check if the mapping was not successful
+		// If the mapping was not successful, an error message is displayed and the program is terminated
 		if (ret < 0) {
 			fprintf(stderr, "ERROR: failed to map the query file\n");
 			exit(EXIT_FAILURE);
 		}
 	}
-	n_parts = idx_rdr->n_parts;
-	mm_idx_reader_close(idx_rdr);
+	// ENDWHILE
 
+	n_parts = idx_rdr->n_parts;
+	mm_idx_reader_close(idx_rdr);	// Close the index file and free the memory allocated for the index reader
+
+	// Check if the split_prefix option is set
 	if (opt.split_prefix)
+		// Merge the split output files
 		mm_split_merge(argc - (o.ind + 1), (const char**)&argv[o.ind + 1], &opt, n_parts);
 
+	// Check if the output was written successfully
 	if (fflush(stdout) == EOF) {
 		perror("[ERROR] failed to write the results");
 		exit(EXIT_FAILURE);
 	}
 
+	// Display the program statistics
 	if (mm_verbose >= 3) {
 		fprintf(stderr, "[M::%s] Version: %s\n", __func__, MM_VERSION);
 		fprintf(stderr, "[M::%s] CMD:", __func__);

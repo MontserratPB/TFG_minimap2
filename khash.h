@@ -220,12 +220,15 @@ static const double __ac_HASH_UPPER = 0.77;
 		if (h->n_buckets) {												\
 			khint_t k, i, last, mask, step = 0; \
 			mask = h->n_buckets - 1;									\
-			k = __hash_func(key); i = k & mask;							\
+			k = __hash_func(key); i = k & mask; 						\
 			last = i; \
 			while (!__ac_isempty(h->flags, i) && (__ac_isdel(h->flags, i) || !__hash_equal(h->keys[i], key))) { \
+				/* recalculation of the index by quadratic probing */   \
 				i = (i + (++step)) & mask; \
 				if (i == last) return h->n_buckets;						\
 			}															\
+			/* steps: indicate the number of collisions (iterations)*/  \
+			/* return the index (i) of the key in the hash table */     \
 			return __ac_iseither(h->flags, i)? h->n_buckets : i;		\
 		} else return 0;												\
 	}																	\
