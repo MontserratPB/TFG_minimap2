@@ -1,6 +1,7 @@
 #include "mmpriv.h"
 #include "kalloc.h"
 #include "ksort.h"
+#include "metrics.h"
 
 void mm_seed_mz_flt(void *km, mm128_v *mv, int32_t q_occ_max, float q_occ_frac)
 {
@@ -27,7 +28,7 @@ void mm_seed_mz_flt(void *km, mm128_v *mv, int32_t q_occ_max, float q_occ_frac)
 	mv->n = j;
 }
 
-mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, int32_t *n_m_)
+mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, int32_t *n_m_, long thread_index)
 {
 	mm_seed_t *m;
 	size_t i;
@@ -36,6 +37,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	m = (mm_seed_t*)kmalloc(km, mv->n * sizeof(mm_seed_t));
 
 	// iterate over the minimizers of the query (mv)
+	total_num_mm[thread_index] += mv->n;
 	for (i = k = 0; i < mv->n; ++i) {
 		const uint64_t *cr;
 		mm_seed_t *q;
@@ -45,9 +47,18 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		// ACCES THE REFERENCE INDEX
 		// look up the minimizer in the reference index (mi)
 		// cr: pointer to the minimizer in the reference index
-		cr = mm_idx_get(mi, p->x>>8, &t);
+		cr = mm_idx_get(mi, p->x>>8, &t, thread_index);
+
 		// t: number of minimizers in the reference index (positions)
 		if (t == 0) continue;
+
+		if (t == 1){	
+			num_exact_matches[thread_index]++;
+			num_mm_matched[thread_index]++;
+		}else{
+			num_exact_matches[thread_index] += t;
+			num_mm_matched[thread_index]++;
+		}
 
 		// store the minimizer and its details in the matches structure
 		q = &m[k++];
@@ -104,7 +115,7 @@ void mm_seed_select(int32_t n, mm_seed_t *a, int len, int max_occ, int max_max_o
 	}
 }
 
-mm_seed_t *mm_collect_matches(void *km, int *_n_m, int qlen, int max_occ, int max_max_occ, int dist, const mm_idx_t *mi, const mm128_v *mv, int64_t *n_a, int *rep_len, int *n_mini_pos, uint64_t **mini_pos)
+mm_seed_t *mm_collect_matches(void *km, int *_n_m, int qlen, int max_occ, int max_max_occ, int dist, const mm_idx_t *mi, const mm128_v *mv, int64_t *n_a, int *rep_len, int *n_mini_pos, uint64_t **mini_pos, long thread_index)
 {
 	// m: minimizers of matches, n_m: number of matches
 	int rep_st = 0, rep_en = 0, n_m, n_m0;
@@ -112,7 +123,7 @@ mm_seed_t *mm_collect_matches(void *km, int *_n_m, int qlen, int max_occ, int ma
 	mm_seed_t *m;
 	*n_mini_pos = 0;
 	*mini_pos = (uint64_t*)kmalloc(km, mv->n * sizeof(uint64_t));
-	m = mm_seed_collect_all(km, mi, mv, &n_m0);
+	m = mm_seed_collect_all(km, mi, mv, &n_m0, thread_index);
 
 	// filter out minimizers matches
 	if (dist > 0 && max_max_occ > max_occ) {

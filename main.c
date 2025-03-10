@@ -6,6 +6,7 @@
 #include "minimap.h"
 #include "mmpriv.h"
 #include "ketopt.h"
+#include "metrics.h"
 
 #ifdef __linux__
 #include <sys/resource.h>
@@ -450,6 +451,8 @@ int main(int argc, char *argv[])
 	// ---------------------------------------------------------------------------------------------------
 	// ---------------------------------- mm_idx_reader_read -> SEEDING ----------------------------------
 	// ---------------------------------------------------------------------------------------------------
+	set_num_threads(n_threads);	// Set the number of threads to be used
+	
 	while ((mi = mm_idx_reader_read(idx_rdr, n_threads)) != 0) {
 		int ret;
 		// The prebuilt index doesn't contain sequences
@@ -525,6 +528,13 @@ int main(int argc, char *argv[])
 		// ---------------------------------------------------------------------------------------------------
 		// --------------------------------------------- ALIGNMENT -------------------------------------------
 		// ---------------------------------------------------------------------------------------------------
+		fprintf(stderr, "[M::%s::%.3f*%.2f] start alignment\n",
+				__func__, realtime() - mm_realtime0, cputime() / (realtime() - mm_realtime0));
+		for (int i = 0; i < max_num_threads; i++) {
+			num_collisions[i] = 0;
+			num_index_accesses[i] = 0;
+			acceded[i] = false;
+   		}
 		if (!(opt.flag & MM_F_FRAG_MODE)) {
 			// No --frag option is set, the query files are mapped one by one
 			// The mapping is performed by the mm_map_file function
@@ -563,6 +573,46 @@ int main(int argc, char *argv[])
 		perror("[ERROR] failed to write the results");
 		exit(EXIT_FAILURE);
 	}
+
+	// Obtain and display the metrics
+	int used_threads = 0;
+	int total_index_accesses = 0;
+	int total_collisions = 0;
+	float total_collisions_per_access = 0;
+	float avg_collisions_per_access = 0;
+	float* num_collisions_per_access = (float*)calloc(max_num_threads, sizeof(float));
+	int total_exact_matches = 0;
+	int total_mm_matched = 0;
+	int total_mm = 0;
+	double total_exec_time = 0;
+	double avg_exec_time_seeding = 0;
+	for (i=0; i<max_num_threads; i++) {
+		if(acceded[i]){
+			used_threads++;
+			total_index_accesses += num_index_accesses[i];
+			total_collisions += num_collisions[i];
+			num_collisions_per_access[i] = (float)num_collisions[i] / num_index_accesses[i];
+			total_collisions_per_access += num_collisions_per_access[i];
+			total_exact_matches += num_exact_matches[i];
+			total_mm_matched += num_mm_matched[i];
+			total_exec_time += exec_real_time_seeding[i];
+		};	
+		total_mm += total_num_mm[i];
+	}
+	avg_collisions_per_access = total_collisions_per_access/used_threads;
+	avg_exec_time_seeding = total_exec_time/used_threads;
+
+	// Display the metrics
+	fprintf(stderr, "[M::%s] Metrics results:\n", __func__);
+	fprintf(stderr, "	Num_threads: %d\n", max_num_threads);
+	fprintf(stderr, "	Used threads: %d\n", used_threads);
+	fprintf(stderr, "	Total number of accesses to the index: %d\n", total_index_accesses);
+	fprintf(stderr, "	Total number of collisions: %d\n", total_collisions);
+	fprintf(stderr, "	Avg collisions per access: %.2f\n", avg_collisions_per_access);
+	fprintf(stderr, "	Total number of exact matches: %d\n", total_exact_matches);
+	fprintf(stderr, "	Total number of minimizers: %d\n", total_mm);
+	fprintf(stderr, "	Total number of minimizers matched: %d\n", total_mm_matched);
+	fprintf(stderr, "	Avg exec time seeding: %.6f\n", avg_exec_time_seeding);	
 
 	// Display the program statistics
 	if (mm_verbose >= 3) {

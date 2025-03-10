@@ -129,6 +129,7 @@ int main() {
 #include <string.h>
 #include <limits.h>
 #include "kalloc.h"
+#include "metrics.h"
 
 /* compiler specific configuration */
 
@@ -215,20 +216,18 @@ static const double __ac_HASH_UPPER = 0.77;
 			h->size = h->n_occupied = 0;								\
 		}																\
 	}																	\
-	SCOPE khint_t kh_get_##name(const kh_##name##_t *h, khkey_t key) 	\
+	SCOPE khint_t kh_get_##name(const kh_##name##_t *h, khkey_t key, long thread_index) 	\
 	{																	\
 		if (h->n_buckets) {												\
 			khint_t k, i, last, mask, step = 0; \
 			mask = h->n_buckets - 1;									\
-			k = __hash_func(key); i = k & mask; 						\
+			k = __hash_func(key); i = k & mask;							\
 			last = i; \
 			while (!__ac_isempty(h->flags, i) && (__ac_isdel(h->flags, i) || !__hash_equal(h->keys[i], key))) { \
-				/* recalculation of the index by quadratic probing */   \
 				i = (i + (++step)) & mask; \
 				if (i == last) return h->n_buckets;						\
 			}															\
-			/* steps: indicate the number of collisions (iterations)*/  \
-			/* return the index (i) of the key in the hash table */     \
+			num_collisions[thread_index] += step; /* Increment the number of collisions */ \
 			return __ac_iseither(h->flags, i)? h->n_buckets : i;		\
 		} else return 0;												\
 	}																	\
@@ -469,9 +468,10 @@ static kh_inline khint_t __ac_Wang_hash(khint_t key)
   @param  name  Name of the hash table [symbol]
   @param  h     Pointer to the hash table [khash_t(name)*]
   @param  k     Key [type of keys]
+  @param  tid	Thread index
   @return       Iterator to the found element, or kh_end(h) if the element is absent [khint_t]
  */
-#define kh_get(name, h, k) kh_get_##name(h, k)
+#define kh_get(name, h, k, tid) kh_get_##name(h, k, tid)
 
 /*! @function
   @abstract     Remove a key from the hash table.

@@ -15,6 +15,7 @@
 #include "ksw2.h"
 #include "kvec.h"
 #include "khash.h"
+#include "metrics.h"
 
 #define idx_hash(a) ((a)>>1)
 #define idx_eq(a, b) ((a)>>1 == (b)>>1)
@@ -80,7 +81,7 @@ void mm_idx_destroy(mm_idx_t *mi)
 	free(mi->B); free(mi->S); free(mi);
 }
 
-const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n)
+const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n, long thread_index)
 {
 	int mask = (1<<mi->b) - 1;	// mask to retrieve the bucket
 	khint_t k;
@@ -89,8 +90,18 @@ const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n)
 	
 	*n = 0; // n: number of positions of the minimizer
 	if (h == 0) return 0;
+
+	// Store the times we access the reference index
+	if (!acceded[thread_index] && num_index_accesses[thread_index] == 0) {
+		acceded[thread_index] = true;
+		//fprintf(stderr, "[M::%s] INDEX ACCEDED (%d), num_accesses: %d\n", __func__, thread_index, num_index_accesses[thread_index]);
+	}
+	if (acceded[thread_index]){
+		num_index_accesses[thread_index]++;
+	}
+
 	// look up minimizer in the hash table -> return k: index of the minimizer
-	k = kh_get(idx, h, minier>>mi->b<<1);
+	k = kh_get(idx, h, minier>>mi->b<<1, thread_index);
 	// if the minimizer is not found
 	if (k == kh_end(h)) return 0;
 
@@ -152,7 +163,7 @@ int mm_idx_name2id(const mm_idx_t *mi, const char *name)
 	khash_t(str) *h = (khash_t(str)*)mi->h;
 	khint_t k;
 	if (h == 0) return -2;
-	k = kh_get(str, h, name);
+	k = kh_get(str, h, name, 0);
 	return k == kh_end(h)? -1 : kh_val(h, k);
 }
 
