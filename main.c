@@ -582,11 +582,20 @@ int main(int argc, char *argv[])
 	int total_index_accesses = 0;
 	// Collisions
 	int total_collisions = 0;
-	float total_collisions_per_access, avg_collisions_per_access = 0;
+	float total_collisions_per_access = 0;
+	float avg_collisions_per_access = 0;
 	float* num_collisions_per_access = (float*)calloc(max_num_threads, sizeof(float));
-	int total_accesses_wo_collisions, total_accesses_w1_collision, total_accesses_w2_collisions, total_accesses_w4_collisions = 0;
-	int total_accesses_w8_collisions, total_accesses_w16_collisions, total_accesses_w32_collisions, total_accesses_w64_collisions = 0;
-	int total_accesses_w128_collisions, total_accesses_w256_collisions, total_accesses_wnoninc_collisions = 0;
+	int total_accesses_wo_collisions = 0;
+	int total_accesses_w1_collision = 0;
+	int total_accesses_w2_collisions = 0;
+	int total_accesses_w4_collisions = 0;
+	int total_accesses_w8_collisions = 0;
+	int total_accesses_w16_collisions = 0;
+	int total_accesses_w32_collisions = 0;
+	int total_accesses_w64_collisions = 0;
+	int total_accesses_w128_collisions = 0;
+	int total_accesses_w256_collisions = 0;
+	int total_accesses_wnoninc_collisions = 0;
 	// Matches
 	int total_exact_matches = 0;
 	int total_mm_matched = 0;
