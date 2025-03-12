@@ -11,6 +11,17 @@ extern int max_num_threads;
 // Global arrays for metrics
 extern bool* acceded;   // Array to store if a thread has accessed the index
 extern int* num_collisions; // Array to store the avg number of collisions per access to the index
+extern int* accesses_wo_collisions; // Array to store the number of accesses to the index without collisions
+extern int* accesses_w1_collision; // Array to store the number of accesses to the index with 1 collision
+extern int* accesses_w2_collisions; // Array to store the number of accesses to the index with 2 collisions
+extern int* accesses_w4_collisions; // Array to store the number of accesses to the index with 4 collisions
+extern int* accesses_w8_collisions; // Array to store the number of accesses to the index with 8 collisions
+extern int* accesses_w16_collisions; // Array to store the number of accesses to the index with 16 collisions
+extern int* accesses_w32_collisions; // Array to store the number of accesses to the index with 32 collisions
+extern int* accesses_w64_collisions; // Array to store the number of accesses to the index with 64 collisions
+extern int* accesses_w128_collisions; // Array to store the number of accesses to the index with 128 collisions
+extern int* accesses_w256_collisions; // Array to store the number of accesses to the index with 256 collisions
+extern int* accesses_wnoninc_collisions; // Array to store the number of accesses to the index with non includes # of coll
 extern int* num_index_accesses; // Array to store the number of accesses to the index per thread
 extern int* num_exact_matches; // Array to store the number of exact matches per thread
 extern int* num_mm_matched; // Array to store the number of queries matched per thread
