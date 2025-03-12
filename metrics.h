@@ -19,8 +19,7 @@ extern int* accesses_w8_collisions; // Array to store the number of accesses to 
 extern int* accesses_w16_collisions; // Array to store the number of accesses to the index with 16 collisions
 extern int* accesses_w32_collisions; // Array to store the number of accesses to the index with 32 collisions
 extern int* accesses_w64_collisions; // Array to store the number of accesses to the index with 64 collisions
-extern int* accesses_w128_collisions; // Array to store the number of accesses to the index with 128 collisions
-extern int* accesses_w256_collisions; // Array to store the number of accesses to the index with 256 collisions
+extern int* accesses_wmore32_collisions; // Array to store the number of accesses to the index with more than 32 collisions
 extern int* accesses_wnoninc_collisions; // Array to store the number of accesses to the index with non includes # of coll
 extern int* num_index_accesses; // Array to store the number of accesses to the index per thread
 extern int* num_exact_matches; // Array to store the number of exact matches per thread

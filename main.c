@@ -593,8 +593,7 @@ int main(int argc, char *argv[])
 	int total_accesses_w16_collisions = 0;
 	int total_accesses_w32_collisions = 0;
 	int total_accesses_w64_collisions = 0;
-	int total_accesses_w128_collisions = 0;
-	int total_accesses_w256_collisions = 0;
+	int total_accesses_wmore32_collisions = 0;
 	int total_accesses_wnoninc_collisions = 0;
 	// Matches
 	int total_exact_matches = 0;
@@ -621,8 +620,7 @@ int main(int argc, char *argv[])
 			total_accesses_w16_collisions += accesses_w16_collisions[i];
 			total_accesses_w32_collisions += accesses_w32_collisions[i];
 			total_accesses_w64_collisions += accesses_w64_collisions[i];
-			total_accesses_w128_collisions += accesses_w128_collisions[i];
-			total_accesses_w256_collisions += accesses_w256_collisions[i];
+			total_accesses_wmore32_collisions += accesses_wmore32_collisions[i];
 			total_accesses_wnoninc_collisions += accesses_wnoninc_collisions[i];
 
 			total_exact_matches += num_exact_matches[i];
@@ -650,8 +648,7 @@ int main(int argc, char *argv[])
 	fprintf(stderr, "	- Total number of accesses with 16 collisions: %d\n", total_accesses_w16_collisions);
 	fprintf(stderr, "	- Total number of accesses with 32 collisions: %d\n", total_accesses_w32_collisions);
 	fprintf(stderr, "	- Total number of accesses with 64 collisions: %d\n", total_accesses_w64_collisions);
-	fprintf(stderr, "	- Total number of accesses with 128 collisions: %d\n", total_accesses_w128_collisions);
-	fprintf(stderr, "	- Total number of accesses with 256 or more collisions: %d\n", total_accesses_w256_collisions);
+	fprintf(stderr, "	- Total number of accesses with more than 32 collisions: %d\n", total_accesses_wmore32_collisions);
 	fprintf(stderr, "	- Total number of accesses with non included collisions: %d\n\n", total_accesses_wnoninc_collisions);
 	fprintf(stderr, "	- Total number of exact matches: %d\n", total_exact_matches);
 	fprintf(stderr, "	- Total number of minimizers: %d\n", total_mm);

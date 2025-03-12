@@ -236,8 +236,7 @@ static const double __ac_HASH_UPPER = 0.77;
 			else if (step == 16) accesses_w16_collisions[thread_index]++; /* Increment the number of accesses with 16 collisions */ \
 			else if (step == 32) accesses_w32_collisions[thread_index]++; /* Increment the number of accesses with 32 collisions */ \
 			else if (step == 64) accesses_w64_collisions[thread_index]++; /* Increment the number of accesses with 64 collisions */ \
-			else if (step == 128) accesses_w128_collisions[thread_index]++; /* Increment the number of accesses with 128 collisions */ \
-			else if (step >= 256) accesses_w256_collisions[thread_index]++; /* Increment the number of accesses with 256 or more collisions */ \
+			else if (step > 32) accesses_wmore32_collisions[thread_index]++; /* Increment the number of accesses with more than 32 collisions */ \
 			else accesses_wnoninc_collisions[thread_index]++; /* Increment the number of accesses with non-increasing number of collisions */ \
 			return __ac_iseither(h->flags, i)? h->n_buckets : i;		\
 		} else return 0;												\
