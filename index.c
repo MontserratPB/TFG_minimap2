@@ -92,11 +92,11 @@ const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n, long thr
 	if (h == 0) return 0;
 
 	// Store the times we access the reference index
-	if (!acceded[thread_index] && num_index_accesses[thread_index] == 0) {
-		acceded[thread_index] = true;
-		//fprintf(stderr, "[M::%s] INDEX ACCEDED (%d), num_accesses: %d\n", __func__, thread_index, num_index_accesses[thread_index]);
+	if (!accessed[thread_index] && num_index_accesses[thread_index] == 0) {
+		accessed[thread_index] = true;
+		//fprintf(stderr, "[M::%s] INDEX ACCESSED (%d), num_accesses: %d\n", __func__, thread_index, num_index_accesses[thread_index]);
 	}
-	if (acceded[thread_index]){
+	if (accessed[thread_index]){
 		num_index_accesses[thread_index]++;
 	}
 

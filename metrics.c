@@ -6,7 +6,7 @@
 int max_num_threads;
 
 // Global arrays for metrics
-bool* acceded;
+bool* accessed;
 int* num_collisions;
 int* accesses_wo_collisions; 
 int* accesses_w1_collision; 
@@ -23,10 +23,11 @@ int* num_exact_matches;
 int* num_mm_matched;
 int* total_num_mm;
 double* exec_real_time_seeding;
+double* exec_real_time_lookup;
 
 void set_num_threads(int num_threads){
     max_num_threads = num_threads;
-    acceded = (bool*)malloc(max_num_threads * sizeof(bool));
+    accessed = (bool*)malloc(max_num_threads * sizeof(bool));
     num_collisions = (int*)malloc(max_num_threads * sizeof(int));
     accesses_wo_collisions = (int*)malloc(max_num_threads * sizeof(int));
     accesses_w1_collision = (int*)malloc(max_num_threads * sizeof(int));
@@ -43,6 +44,7 @@ void set_num_threads(int num_threads){
     num_mm_matched = (int*)malloc(max_num_threads * sizeof(int));
     total_num_mm = (int*)malloc(max_num_threads * sizeof(int));
     exec_real_time_seeding = (double*)malloc(max_num_threads * sizeof(double));
+    exec_real_time_lookup = (double*)malloc(max_num_threads * sizeof(double));
 
     for (int i = 0; i < max_num_threads; i++) {
         num_collisions[i] = 0;
@@ -61,6 +63,7 @@ void set_num_threads(int num_threads){
         num_mm_matched[i] = 0;
         total_num_mm[i] = 0;
         exec_real_time_seeding[i] = 0;
-        acceded[i] = false;
+        exec_real_time_lookup[i] = 0;
+        accessed[i] = false;
     }
 }

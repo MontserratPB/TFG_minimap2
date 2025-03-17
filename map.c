@@ -168,6 +168,9 @@ static mm128_t *collect_seed_hits_heap(void *km, const mm_mapopt_t *opt, int max
 static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ, const mm_idx_t *mi, const char *qname, const mm128_v *mv, int qlen, int64_t *n_a, int *rep_len,
 								  int *n_mini_pos, uint64_t **mini_pos, long thread_index)
 {
+	// Execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	double time = realtime();
+
 	// mi: reference index, mv: minimizers of the query
 	int i, n_m;
 	mm_seed_t *m;
@@ -206,6 +209,11 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 	kfree(km, m);
 	// sorts the seed hits
 	radix_sort_128x(a, a + (*n_a));
+
+	// Obtain the time taken for the lookup of the seeding
+	double exec_time = realtime() - time;
+	exec_real_time_lookup[thread_index] += exec_time;	// store the time taken for the lookup of the seeding [metrics]
+
 	return a;
 }
 

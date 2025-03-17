@@ -9,7 +9,7 @@
 extern int max_num_threads;
 
 // Global arrays for metrics
-extern bool* acceded;   // Array to store if a thread has accessed the index
+extern bool* accessed;   // Array to store if a thread has accessed the index
 extern int* num_collisions; // Array to store the avg number of collisions per access to the index
 extern int* accesses_wo_collisions; // Array to store the number of accesses to the index without collisions
 extern int* accesses_w1_collision; // Array to store the number of accesses to the index with 1 collision
@@ -25,7 +25,8 @@ extern int* num_index_accesses; // Array to store the number of accesses to the 
 extern int* num_exact_matches; // Array to store the number of exact matches per thread
 extern int* num_mm_matched; // Array to store the number of queries matched per thread
 extern int* total_num_mm; // Array to store the total number of minimizers per thread
-extern double* exec_real_time_seeding; // Array to store the execution time per thread
+extern double* exec_real_time_seeding; // Array to store the execution time of the seeding per thread
+extern double* exec_real_time_lookup; // Array to store the execution time of the seeds lookup per thread
 
 void set_num_threads(int num_threads);
 

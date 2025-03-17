@@ -533,7 +533,7 @@ int main(int argc, char *argv[])
 		for (int i = 0; i < max_num_threads; i++) {
 			num_collisions[i] = 0;
 			num_index_accesses[i] = 0;
-			acceded[i] = false;
+			accessed[i] = false;
    		}
 		if (!(opt.flag & MM_F_FRAG_MODE)) {
 			// No --frag option is set, the query files are mapped one by one
@@ -602,9 +602,12 @@ int main(int argc, char *argv[])
 	// Execution time
 	double total_exec_time = 0;
 	double avg_exec_time_seeding = 0;
+	double total_exec_time_lookup = 0;
+	double avg_exec_time_lookup = 0;
+
 	// Iterate over the threads
 	for (i=0; i<max_num_threads; i++) {
-		if(acceded[i]){
+		if(accessed[i]){
 			used_threads++;
 			total_index_accesses += num_index_accesses[i];
 
@@ -626,12 +629,14 @@ int main(int argc, char *argv[])
 			total_exact_matches += num_exact_matches[i];
 			total_mm_matched += num_mm_matched[i];
 			total_exec_time += exec_real_time_seeding[i];
+			total_exec_time_lookup += exec_real_time_lookup[i];
 		};	
 		total_mm += total_num_mm[i];
 	}
 	// Calculate the average metrics
 	avg_collisions_per_access = total_collisions_per_access/used_threads;
 	avg_exec_time_seeding = total_exec_time/used_threads;
+	avg_exec_time_lookup = total_exec_time_lookup / used_threads;
 
 	// Display the metrics
 	fprintf(stderr, "[M::%s] Metrics results:\n", __func__);
@@ -653,7 +658,8 @@ int main(int argc, char *argv[])
 	fprintf(stderr, "	- Total number of exact matches: %d\n", total_exact_matches);
 	fprintf(stderr, "	- Total number of minimizers: %d\n", total_mm);
 	fprintf(stderr, "	- Total number of minimizers matched: %d\n\n", total_mm_matched);
-	fprintf(stderr, "	- Avg exec time seeding: %.6f\n", avg_exec_time_seeding);	
+	fprintf(stderr, "	- Avg execution time seeding: %.6f\n", avg_exec_time_seeding);	
+	fprintf(stderr, "	- Average execution time for seeds lookup: %.6f sec\n", avg_exec_time_lookup);
 
 	// Display the program statistics
 	if (mm_verbose >= 3) {
