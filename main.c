@@ -587,14 +587,11 @@ int main(int argc, char *argv[])
 	float* num_collisions_per_access = (float*)calloc(max_num_threads, sizeof(float));
 	int total_accesses_wo_collisions = 0;
 	int total_accesses_w1_collision = 0;
-	int total_accesses_w2_collisions = 0;
-	int total_accesses_w4_collisions = 0;
-	int total_accesses_w8_collisions = 0;
-	int total_accesses_w16_collisions = 0;
-	int total_accesses_w32_collisions = 0;
-	int total_accesses_w64_collisions = 0;
-	int total_accesses_wmore32_collisions = 0;
-	int total_accesses_wnoninc_collisions = 0;
+	int total_accesses_w2to3_collisions = 0;
+	int total_accesses_w4to7_collisions = 0;
+	int total_accesses_w8to15_collisions = 0;
+	int total_accesses_w16to31_collisions = 0;
+	int total_accesses_w32andmore_collisions = 0;
 	// Matches
 	int total_exact_matches = 0;
 	int total_mm_matched = 0;
@@ -617,14 +614,11 @@ int main(int argc, char *argv[])
 
 			total_accesses_wo_collisions += accesses_wo_collisions[i];
 			total_accesses_w1_collision += accesses_w1_collision[i];
-			total_accesses_w2_collisions += accesses_w2_collisions[i];
-			total_accesses_w4_collisions += accesses_w4_collisions[i];
-			total_accesses_w8_collisions += accesses_w8_collisions[i];
-			total_accesses_w16_collisions += accesses_w16_collisions[i];
-			total_accesses_w32_collisions += accesses_w32_collisions[i];
-			total_accesses_w64_collisions += accesses_w64_collisions[i];
-			total_accesses_wmore32_collisions += accesses_wmore32_collisions[i];
-			total_accesses_wnoninc_collisions += accesses_wnoninc_collisions[i];
+			total_accesses_w2to3_collisions += accesses_w2to3_collisions[i];
+			total_accesses_w4to7_collisions += accesses_w4to7_collisions[i];
+			total_accesses_w8to15_collisions += accesses_w8to15_collisions[i];
+			total_accesses_w16to31_collisions += accesses_w16to31_collisions[i];
+			total_accesses_w32andmore_collisions += accesses_w32andmore_collisions[i];
 
 			total_exact_matches += num_exact_matches[i];
 			total_mm_matched += num_mm_matched[i];
@@ -647,14 +641,11 @@ int main(int argc, char *argv[])
 	fprintf(stderr, "	- Avg collisions per access: %.2f\n", avg_collisions_per_access);
 	fprintf(stderr, "	- Total number of accesses without collisions: %d\n", total_accesses_wo_collisions);
 	fprintf(stderr, "	- Total number of accesses with 1 collision: %d\n", total_accesses_w1_collision);
-	fprintf(stderr, "	- Total number of accesses with 2 collisions: %d\n", total_accesses_w2_collisions);
-	fprintf(stderr, "	- Total number of accesses with 4 collisions: %d\n", total_accesses_w4_collisions);
-	fprintf(stderr, "	- Total number of accesses with 8 collisions: %d\n", total_accesses_w8_collisions);
-	fprintf(stderr, "	- Total number of accesses with 16 collisions: %d\n", total_accesses_w16_collisions);
-	fprintf(stderr, "	- Total number of accesses with 32 collisions: %d\n", total_accesses_w32_collisions);
-	fprintf(stderr, "	- Total number of accesses with 64 collisions: %d\n", total_accesses_w64_collisions);
-	fprintf(stderr, "	- Total number of accesses with more than 32 collisions: %d\n", total_accesses_wmore32_collisions);
-	fprintf(stderr, "	- Total number of accesses with non included collisions: %d\n\n", total_accesses_wnoninc_collisions);
+	fprintf(stderr, "	- Total number of accesses with 2 collisions: %d\n", total_accesses_w2to3_collisions);
+	fprintf(stderr, "	- Total number of accesses with 4 collisions: %d\n", total_accesses_w4to7_collisions);
+	fprintf(stderr, "	- Total number of accesses with 8 collisions: %d\n", total_accesses_w8to15_collisions);
+	fprintf(stderr, "	- Total number of accesses with 16 collisions: %d\n", total_accesses_w16to31_collisions);
+	fprintf(stderr, "	- Total number of accesses with 32 collisions: %d\n\n", total_accesses_w32andmore_collisions);
 	fprintf(stderr, "	- Total number of exact matches: %d\n", total_exact_matches);
 	fprintf(stderr, "	- Total number of minimizers: %d\n", total_mm);
 	fprintf(stderr, "	- Total number of minimizers matched: %d\n\n", total_mm_matched);

@@ -230,14 +230,11 @@ static const double __ac_HASH_UPPER = 0.77;
 			num_collisions[thread_index] += step; /* Increment the number of collisions */ \
 			if (step == 0) accesses_wo_collisions[thread_index]++; /* Increment the number of accesses without collisions */ \
 			else if (step == 1) accesses_w1_collision[thread_index]++; /* Increment the number of accesses with 1 collision */ \
-			else if (step == 2) accesses_w2_collisions[thread_index]++; /* Increment the number of accesses with 2 collisions */ \
-			else if (step == 4) accesses_w4_collisions[thread_index]++; /* Increment the number of accesses with 4 collisions */ \
-			else if (step == 8) accesses_w8_collisions[thread_index]++; /* Increment the number of accesses with 8 collisions */ \
-			else if (step == 16) accesses_w16_collisions[thread_index]++; /* Increment the number of accesses with 16 collisions */ \
-			else if (step == 32) accesses_w32_collisions[thread_index]++; /* Increment the number of accesses with 32 collisions */ \
-			else if (step == 64) accesses_w64_collisions[thread_index]++; /* Increment the number of accesses with 64 collisions */ \
-			else if (step > 32) accesses_wmore32_collisions[thread_index]++; /* Increment the number of accesses with more than 32 collisions */ \
-			else accesses_wnoninc_collisions[thread_index]++; /* Increment the number of accesses with non-increasing number of collisions */ \
+			else if ((step >= 2) && (step < 4)) accesses_w2to3_collisions[thread_index]++; /* Increment the number of accesses with 2 collisions */ \
+			else if ((step >= 4) && (step < 8)) accesses_w4to7_collisions[thread_index]++; /* Increment the number of accesses with 4 collisions */ \
+			else if ((step >= 8) && (step < 16)) accesses_w8to15_collisions[thread_index]++; /* Increment the number of accesses with 8 collisions */ \
+			else if ((step >= 16) && (step < 32)) accesses_w16to31_collisions[thread_index]++; /* Increment the number of accesses with 16 collisions */ \
+			else accesses_w32andmore_collisions[thread_index]++; /* Increment the number of accesses with 32 or more collisions */ \
 			return __ac_iseither(h->flags, i)? h->n_buckets : i;		\
 		} else return 0;												\
 	}																	\

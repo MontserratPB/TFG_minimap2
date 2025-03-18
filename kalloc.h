@@ -91,5 +91,4 @@ void km_stat_print(const void *km);
 
 #define KALLOC_POOL_INIT(name, kmptype_t) \
 	KALLOC_POOL_INIT2(static inline klib_unused, name, kmptype_t)
-
 #endif
