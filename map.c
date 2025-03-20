@@ -10,7 +10,7 @@
 #include "bseq.h"
 #include "khash.h"
 
-inline unsigned long long __rdtsc(void)
+static inline unsigned long long __rdtsc(void)
 {
     unsigned hi, lo;
     __asm__ __volatile__ ("rdtsc" : "=a"(lo), "=d"(hi));
@@ -175,9 +175,10 @@ static mm128_t *collect_seed_hits_heap(void *km, const mm_mapopt_t *opt, int max
 static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ, const mm_idx_t *mi, const char *qname, const mm128_v *mv, int qlen, int64_t *n_a, int *rep_len,
 								  int *n_mini_pos, uint64_t **mini_pos, long thread_index)
 {
+#ifdef COLLECT_METRICS
 	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	double time = __rdtsc();
-
+	uint64_t time = __rdtsc();
+#endif
 	// mi: reference index, mv: minimizers of the query
 	int i, n_m;
 	mm_seed_t *m;
@@ -217,10 +218,12 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 	// sorts the seed hits
 	radix_sort_128x(a, a + (*n_a));
 
+#ifdef COLLECT_METRICS
 	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
 	// Obtain the time taken for the lookup of the seeding
-	double exec_time = __rdtsc() - time;
+	uint64_t exec_time = (__rdtsc() - time);
 	exec_real_time_lookup[thread_index] += exec_time;	// store the time taken for the lookup of the seeding [metrics]
+#endif
 
 	return a;
 }
@@ -275,9 +278,11 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 		SEEDING: EXACT MATCHES
 		Look up the seeds in the hash table (index)
 	*/
+#ifdef COLLECT_METRICS
 	// Seeding execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	double time = __rdtsc();  // Get the current time in seconds
-	
+	uint64_t time = __rdtsc();  // Get the current time in seconds
+#endif
+
 	// Collect minimizers from the query sequences
 	collect_minimizers(b->km, opt, mi, n_segs, qlens, seqs, &mv);
 	// Filter the minimizers based on their occurrence 
@@ -286,10 +291,12 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 	if (opt->flag & MM_F_HEAP_SORT) a = collect_seed_hits_heap(b->km, opt, opt->mid_occ, mi, qname, &mv, qlen_sum, &n_a, &rep_len, &n_mini_pos, &mini_pos, thread_index);
 	else a = collect_seed_hits(b->km, opt, opt->mid_occ, mi, qname, &mv, qlen_sum, &n_a, &rep_len, &n_mini_pos, &mini_pos, thread_index);
 
+#ifdef COLLECT_METRICS
 	// Seeding execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
 	// Obtain the time taken for seeding
-	double exec_time = __rdtsc() - time;
+	uint64_t exec_time = __rdtsc() - time;
 	exec_real_time_seeding[thread_index] += exec_time;	// Store the time taken for seeding
+#endif
 
 	// Print seeds details
 	if (mm_dbg_flag & MM_DBG_PRINT_SEED) {

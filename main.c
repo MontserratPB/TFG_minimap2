@@ -22,6 +22,15 @@ void liftrlimit()
 void liftrlimit() {}
 #endif
 
+uint64_t proc_freq; // CPU frequency for profiling data
+
+static inline unsigned long long __rdtsc(void)
+{
+    unsigned hi, lo;
+    __asm__ __volatile__ ("rdtsc" : "=a"(lo), "=d"(hi));
+    return ( (unsigned long long)lo)|( ((unsigned long long)hi)<<32 );
+}
+
 // Array used to specify long-form command line options
 // Each element is a struct with three fields:
 // 1. The long-form option name
@@ -136,6 +145,11 @@ static inline void yes_or_no(mm_mapopt_t *opt, int64_t flag, int long_idx, const
 
 int main(int argc, char *argv[])
 {
+	// Set the CPU frequency
+	uint64_t tim = __rdtsc();
+	sleep(1);
+	proc_freq = __rdtsc() - tim;
+
 	// String containing all the short-form options that minimap2 accepts (if an option requires an argument, a colon is added after the option)
 	const char *opt_str = "2aSDw:k:K:t:r:f:Vv:g:G:I:d:XT:s:x:Hcp:M:n:z:A:B:b:O:E:m:N:Qu:R:hF:LC:yYPo:e:U:J:";
 	ketopt_t o = KETOPT_INIT;
@@ -452,7 +466,12 @@ int main(int argc, char *argv[])
 	// ---------------------------------- mm_idx_reader_read -> SEEDING ----------------------------------
 	// ---------------------------------------------------------------------------------------------------
 	set_num_threads(n_threads);	// Set the number of threads to be used
-	
+	if (remove("minimizers_output.csv") == 0) {
+		fprintf(stderr, "[minimizers_output.csv] File deleted successfully\n");
+	} else {
+		fprintf(stderr, "[ERROR] deleting the file -> minimizers_output.csv\n");
+	}
+
 	while ((mi = mm_idx_reader_read(idx_rdr, n_threads)) != 0) {
 		int ret;
 		// The prebuilt index doesn't contain sequences
@@ -597,10 +616,10 @@ int main(int argc, char *argv[])
 	int total_mm_matched = 0;
 	int total_mm = 0;
 	// Execution time
-	double total_exec_time = 0;
-	double avg_exec_time_seeding = 0;
-	double total_exec_time_lookup = 0;
-	double avg_exec_time_lookup = 0;
+	uint64_t total_exec_time = 0;
+	uint64_t avg_exec_time_seeding = 0;
+	uint64_t total_exec_time_lookup = 0;
+	uint64_t avg_exec_time_lookup = 0;
 
 	// Iterate over the threads
 	for (i=0; i<max_num_threads; i++) {
@@ -628,9 +647,11 @@ int main(int argc, char *argv[])
 		total_mm += total_num_mm[i];
 	}
 	// Calculate the average metrics
-	avg_collisions_per_access = total_collisions_per_access/used_threads;
-	avg_exec_time_seeding = total_exec_time/used_threads;
-	avg_exec_time_lookup = total_exec_time_lookup / used_threads;
+	if(used_threads != 0){
+		avg_collisions_per_access = total_collisions_per_access/used_threads;
+		avg_exec_time_seeding = total_exec_time/used_threads;
+		avg_exec_time_lookup = total_exec_time_lookup / used_threads;
+	}
 
 	// Display the metrics
 	fprintf(stderr, "[M::%s] Metrics results:\n", __func__);
@@ -641,16 +662,16 @@ int main(int argc, char *argv[])
 	fprintf(stderr, "	- Avg collisions per access: %.2f\n", avg_collisions_per_access);
 	fprintf(stderr, "	- Total number of accesses without collisions: %d\n", total_accesses_wo_collisions);
 	fprintf(stderr, "	- Total number of accesses with 1 collision: %d\n", total_accesses_w1_collision);
-	fprintf(stderr, "	- Total number of accesses with 2 collisions: %d\n", total_accesses_w2to3_collisions);
-	fprintf(stderr, "	- Total number of accesses with 4 collisions: %d\n", total_accesses_w4to7_collisions);
-	fprintf(stderr, "	- Total number of accesses with 8 collisions: %d\n", total_accesses_w8to15_collisions);
-	fprintf(stderr, "	- Total number of accesses with 16 collisions: %d\n", total_accesses_w16to31_collisions);
-	fprintf(stderr, "	- Total number of accesses with 32 collisions: %d\n\n", total_accesses_w32andmore_collisions);
+	fprintf(stderr, "	- Total number of accesses with 2 to 3 collisions: %d\n", total_accesses_w2to3_collisions);
+	fprintf(stderr, "	- Total number of accesses with 4 to 7 collisions: %d\n", total_accesses_w4to7_collisions);
+	fprintf(stderr, "	- Total number of accesses with 8 to 15 collisions: %d\n", total_accesses_w8to15_collisions);
+	fprintf(stderr, "	- Total number of accesses with 16 to 31 collisions: %d\n", total_accesses_w16to31_collisions);
+	fprintf(stderr, "	- Total number of accesses with 32 or more collisions: %d\n\n", total_accesses_w32andmore_collisions);
 	fprintf(stderr, "	- Total number of exact matches: %d\n", total_exact_matches);
 	fprintf(stderr, "	- Total number of minimizers: %d\n", total_mm);
 	fprintf(stderr, "	- Total number of minimizers matched: %d\n\n", total_mm_matched);
-	fprintf(stderr, "	- Avg execution time seeding: %.6f\n", avg_exec_time_seeding);	
-	fprintf(stderr, "	- Average execution time for seeds lookup: %.6f sec\n", avg_exec_time_lookup);
+	fprintf(stderr, "	- Avg execution time seeding: %0.2f sec\n", avg_exec_time_seeding*1.0/proc_freq);	
+	fprintf(stderr, "	- Avg execution time for seeds lookup: %0.2f sec\n", avg_exec_time_lookup*1.0/proc_freq);
 
 	// Display the program statistics
 	if (mm_verbose >= 3) {

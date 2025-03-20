@@ -33,11 +33,31 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	mm_seed_t *m;
 	size_t i;
 	int32_t k;
+
 	// matches structure
 	m = (mm_seed_t*)kmalloc(km, mv->n * sizeof(mm_seed_t));
 
-	// iterate over the minimizers of the query (mv)
+	// [metrics] - minimizers information
+	mm_metrics *mm_info = (mm_metrics*)malloc(mv->n * sizeof(mm_metrics));
+
+#ifdef COLLECT_METRICS
+	char seq[100];
+	int64_t found, num_matches;
+	
+	// Open the file to write the information of the minimizers
+    FILE *mm_file = fopen("minimizers_output.csv", "a");
+    if (mm_file == NULL) {
+        fprintf(stderr, "Error: The file could not be opened for writing.\n");
+        return NULL;
+    }
+
 	total_num_mm[thread_index] += mv->n;
+
+	// Headers of the file
+	fprintf(mm_file, "%d distinct minimizers\nSequence,Key,Accesses,Matches,Collisions,Found\n", mv->n);
+#endif
+
+	// iterate over the minimizers of the query (mv)
 	for (i = k = 0; i < mv->n; ++i) {
 		const uint64_t *cr;
 		mm_seed_t *q;
@@ -47,18 +67,32 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		// ACCES THE REFERENCE INDEX
 		// look up the minimizer in the reference index (mi)
 		// cr: pointer to the minimizer in the reference index
-		cr = mm_idx_get(mi, p->x>>8, &t, thread_index);
+		cr = mm_idx_get(mi, p->x>>8, &t, thread_index, &mm_info[i]);
 
 		// t: number of minimizers in the reference index (positions)
-		if (t == 0) continue;
-
-		if (t == 1){	
-			num_exact_matches[thread_index]++;
-			num_mm_matched[thread_index]++;
+#ifdef COLLECT_METRICS
+		// Information for the seed's file
+		if (t == 0){
+			found = 0;
+			num_matches = 0;
 		}else{
-			num_exact_matches[thread_index] += t;
+			found = 1;	// if the minimizer is found in the reference index
+			num_matches = t;	// the number of matches of the minimizer
 			num_mm_matched[thread_index]++;
 		}
+
+		// the sequence of the minimizer
+		for(int j = 0; j < strlen(p->seq); j++){
+			seq[j] = p->seq[j];
+		}
+		
+		num_exact_matches[thread_index] += t;
+
+		// Write the information of the seed in the file
+		fprintf(mm_file, "%.*s,%d,%d,%d,%d,%d\n", mi->k, seq, mm_info[i].key, mm_info[i].lookup_accesses, num_matches, mm_info[i].num_collisions, found);
+#endif 
+
+		if (t == 0) continue;
 
 		// store the minimizer and its details in the matches structure
 		q = &m[k++];
@@ -67,6 +101,12 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		if (i > 0 && p->x>>8 == mv->a[i - 1].x>>8) q->is_tandem = 1;
 		if (i < mv->n - 1 && p->x>>8 == mv->a[i + 1].x>>8) q->is_tandem = 1;
 	}
+
+#ifdef COLLECT_METRICS
+	// Close the file
+	fclose(mm_file);
+#endif
+
 	*n_m_ = k;
 	return m;
 }

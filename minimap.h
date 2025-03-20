@@ -71,7 +71,8 @@ extern "C" {
 #endif
 
 // emulate 128-bit integers and arrays
-typedef struct { uint64_t x, y; } mm128_t;
+typedef struct { uint64_t x, y; char seq[100]; } mm128_t;
+//typedef struct { uint64_t x, y; } mm128_t;
 typedef struct { size_t n, m; mm128_t *a; } mm128_v;
 
 // minimap2 index

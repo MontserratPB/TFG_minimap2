@@ -193,6 +193,7 @@ static const double __ac_HASH_UPPER = 0.77;
 	extern void kh_destroy_##name(kh_##name##_t *h);					\
 	extern void kh_clear_##name(kh_##name##_t *h);						\
 	extern khint_t kh_get_##name(const kh_##name##_t *h, khkey_t key); 	\
+	extern khint_t kh_get_wmetrics_##name(const kh_##name##_t *h, khkey_t key); 	\
 	extern int kh_resize_##name(kh_##name##_t *h, khint_t new_n_buckets); \
 	extern khint_t kh_put_##name(kh_##name##_t *h, khkey_t key, int *ret); \
 	extern void kh_del_##name(kh_##name##_t *h, khint_t x);
@@ -216,7 +217,7 @@ static const double __ac_HASH_UPPER = 0.77;
 			h->size = h->n_occupied = 0;								\
 		}																\
 	}																	\
-	SCOPE khint_t kh_get_##name(const kh_##name##_t *h, khkey_t key, long thread_index) 	\
+	SCOPE khint_t kh_get_##name(const kh_##name##_t *h, khkey_t key) 	\
 	{																	\
 		if (h->n_buckets) {												\
 			khint_t k, i, last, mask, step = 0; \
@@ -225,9 +226,38 @@ static const double __ac_HASH_UPPER = 0.77;
 			last = i; \
 			while (!__ac_isempty(h->flags, i) && (__ac_isdel(h->flags, i) || !__hash_equal(h->keys[i], key))) { \
 				i = (i + (++step)) & mask; \
-				if (i == last) return h->n_buckets;						\
+				if (i == last) return h->n_buckets;					\
+			}															\
+			return __ac_iseither(h->flags, i)? h->n_buckets : i;		\
+		} else return 0;												\
+	}																	\
+	SCOPE khint_t kh_get_wmetrics_##name(const kh_##name##_t *h, khkey_t key, long thread_index, mm_metrics *mm_info) 	\
+	{																	\
+		if (h->n_buckets) {												\
+			mm_info->key = key; 			\
+			khint_t k, i, last, mask, step = 0; \
+			mask = h->n_buckets - 1;									\
+			k = __hash_func(key); i = k & mask;							\
+			last = i; \
+			while (!__ac_isempty(h->flags, i) && (__ac_isdel(h->flags, i) || !__hash_equal(h->keys[i], key))) { \
+				i = (i + (++step)) & mask; \
+				if (i == last){	\
+					num_collisions[thread_index] += step; /* Increment the number of collisions */ \
+					mm_info->num_collisions = step; \
+					mm_info->lookup_accesses = step + 1; \
+					if (step == 0) accesses_wo_collisions[thread_index]++; /* Increment the number of accesses without collisions */ \
+					else if (step == 1) accesses_w1_collision[thread_index]++; /* Increment the number of accesses with 1 collision */ \
+					else if ((step >= 2) && (step < 4)) accesses_w2to3_collisions[thread_index]++; /* Increment the number of accesses with 2 collisions */ \
+					else if ((step >= 4) && (step < 8)) accesses_w4to7_collisions[thread_index]++; /* Increment the number of accesses with 4 collisions */ \
+					else if ((step >= 8) && (step < 16)) accesses_w8to15_collisions[thread_index]++; /* Increment the number of accesses with 8 collisions */ \
+					else if ((step >= 16) && (step < 32)) accesses_w16to31_collisions[thread_index]++; /* Increment the number of accesses with 16 collisions */ \
+					else accesses_w32andmore_collisions[thread_index]++; /* Increment the number of accesses with 32 or more collisions */ \
+					return h->n_buckets;								\
+				} \
 			}															\
 			num_collisions[thread_index] += step; /* Increment the number of collisions */ \
+			mm_info->num_collisions = step; \
+			mm_info->lookup_accesses = step + 1; \
 			if (step == 0) accesses_wo_collisions[thread_index]++; /* Increment the number of accesses without collisions */ \
 			else if (step == 1) accesses_w1_collision[thread_index]++; /* Increment the number of accesses with 1 collision */ \
 			else if ((step >= 2) && (step < 4)) accesses_w2to3_collisions[thread_index]++; /* Increment the number of accesses with 2 collisions */ \
@@ -475,10 +505,20 @@ static kh_inline khint_t __ac_Wang_hash(khint_t key)
   @param  name  Name of the hash table [symbol]
   @param  h     Pointer to the hash table [khash_t(name)*]
   @param  k     Key [type of keys]
-  @param  tid	Thread index
   @return       Iterator to the found element, or kh_end(h) if the element is absent [khint_t]
  */
-#define kh_get(name, h, k, tid) kh_get_##name(h, k, tid)
+#define kh_get(name, h, k) kh_get_##name(h, k)
+
+/*! @function
+  @abstract     Retrieve a key from the hash table.
+  @param  name  Name of the hash table [symbol]
+  @param  h     Pointer to the hash table [khash_t(name)*]
+  @param  k     Key [type of keys]
+  @param  tid	Thread index
+  @param  mm_info	Pointer to the structure containing the metrics
+  @return       Iterator to the found element, or kh_end(h) if the element is absent [khint_t]
+ */
+#define kh_get_wmetrics(name, h, k, tid, mm_info) kh_get_wmetrics_##name(h, k, tid, mm_info)
 
 /*! @function
   @abstract     Remove a key from the hash table.
