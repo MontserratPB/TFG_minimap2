@@ -55,7 +55,6 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 
 	// Headers of the file
 	fprintf(mm_file, "%d distinct minimizers\nSequence,Key,Accesses,Matches,Collisions,Found\n", mv->n);
-	
 #endif
 
 	// iterate over the minimizers of the query (mv)

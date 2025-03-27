@@ -7,9 +7,9 @@
 
 // minimizers information for metrics
 typedef struct {
-	u_int64_t key;
-    u_int64_t lookup_accesses;
-    u_int64_t num_collisions;
+	__uint64_t key;
+    __uint64_t lookup_accesses;
+    __uint64_t num_collisions;
 } mm_metrics;
 
 // Get the number of threads
@@ -33,5 +33,9 @@ extern __uint64_t* exec_real_time_seeding; // Array to store the execution time 
 extern __uint64_t* exec_real_time_lookup; // Array to store the execution time of the seeds lookup per thread
 
 void set_num_threads(int num_threads);
+
+// Perf metrics
+extern __uint64_t* cycles;
+extern __uint64_t* instructions;
 
 #endif // METRICS_H

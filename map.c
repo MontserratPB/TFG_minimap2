@@ -9,6 +9,7 @@
 #include "mmpriv.h"
 #include "bseq.h"
 #include "khash.h"
+#include "easyperf.h"
 
 static inline unsigned long long __rdtsc(void)
 {
@@ -178,6 +179,9 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 #ifdef COLLECT_METRICS
 	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
 	uint64_t time = __rdtsc();
+
+	uint64_t start[2], end[2];
+	perf_read_all(start);
 #endif
 	// mi: reference index, mv: minimizers of the query
 	int i, n_m;
@@ -219,6 +223,10 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 	radix_sort_128x(a, a + (*n_a));
 
 #ifdef COLLECT_METRICS
+	// Perf profiling [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	perf_read_all(end);
+	cycles[thread_index] += end[0] - start[0];
+	instructions[thread_index] += end[1] - start[1];
 	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
 	// Obtain the time taken for the lookup of the seeding
 	uint64_t exec_time = (__rdtsc() - time);

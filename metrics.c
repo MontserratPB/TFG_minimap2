@@ -21,6 +21,8 @@ int* num_mm_matched;
 int* total_num_mm;
 __uint64_t* exec_real_time_seeding;
 __uint64_t* exec_real_time_lookup;
+__uint64_t* cycles;
+__uint64_t* instructions;
 
 void set_num_threads(int num_threads){
     max_num_threads = num_threads;
@@ -39,6 +41,8 @@ void set_num_threads(int num_threads){
     total_num_mm = (int*)malloc(max_num_threads * sizeof(int));
     exec_real_time_seeding = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
     exec_real_time_lookup = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    cycles = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
 
     for (int i = 0; i < max_num_threads; i++) {
         num_collisions[i] = 0;
@@ -56,5 +60,7 @@ void set_num_threads(int num_threads){
         exec_real_time_seeding[i] = 0;
         exec_real_time_lookup[i] = 0;
         accessed[i] = false;
+        cycles[i] = 0;
+        instructions[i] = 0;
     }
 }

@@ -99,6 +99,7 @@ const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n, long thr
 	}
 	if (accessed[thread_index]) num_index_accesses[thread_index]++;
 #endif 
+
 #ifdef COLLECT_MMINFO
 	k = kh_get_wmetrics(idx, h, minier>>mi->b<<1, thread_index, mm_info);
 #else

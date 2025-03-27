@@ -7,6 +7,7 @@
 #include "mmpriv.h"
 #include "ketopt.h"
 #include "metrics.h"
+#include "easyperf.h"
 
 #ifdef __linux__
 #include <sys/resource.h>
@@ -465,12 +466,17 @@ int main(int argc, char *argv[])
 	// ---------------------------------------------------------------------------------------------------
 	// ---------------------------------- mm_idx_reader_read -> SEEDING ----------------------------------
 	// ---------------------------------------------------------------------------------------------------
+
+	// INITIALIZATIONS
 	set_num_threads(n_threads);	// Set the number of threads to be used
 	if (remove("minimizers_output.csv") == 0) {
 		fprintf(stderr, "[minimizers_output.csv] File deleted successfully\n");
 	} else {
 		fprintf(stderr, "[ERROR] deleting the file -> minimizers_output.csv\n");
 	}
+	// perf profiling
+	perf_init(2, EV_CYCLES, EV_INSTR);
+
 
 	while ((mi = mm_idx_reader_read(idx_rdr, n_threads)) != 0) {
 		int ret;
@@ -620,6 +626,9 @@ int main(int argc, char *argv[])
 	uint64_t avg_exec_time_seeding = 0;
 	uint64_t total_exec_time_lookup = 0;
 	uint64_t avg_exec_time_lookup = 0;
+	// Profiling
+	uint64_t num_cycles = 0;
+	uint64_t num_instr = 0;
 
 	// Iterate over the threads
 	for (i=0; i<max_num_threads; i++) {
@@ -643,6 +652,9 @@ int main(int argc, char *argv[])
 			total_mm_matched += num_mm_matched[i];
 			total_exec_time += exec_real_time_seeding[i];
 			total_exec_time_lookup += exec_real_time_lookup[i];
+
+			num_cycles += cycles[i];
+			num_instr += instructions[i];
 		};	
 		total_mm += total_num_mm[i];
 	}
@@ -671,7 +683,11 @@ int main(int argc, char *argv[])
 	fprintf(stderr, "	- Total number of minimizers: %d\n", total_mm);
 	fprintf(stderr, "	- Total number of minimizers matched: %d\n\n", total_mm_matched);
 	fprintf(stderr, "	- Avg execution time seeding: %0.2f sec\n", avg_exec_time_seeding*1.0/proc_freq);	
-	fprintf(stderr, "	- Avg execution time for seeds lookup: %0.2f sec\n", avg_exec_time_lookup*1.0/proc_freq);
+	fprintf(stderr, "	- Avg execution time for seeds lookup: %0.2f sec\n\n", avg_exec_time_lookup*1.0/proc_freq);
+	fprintf(stderr, " [M::%s] Profiling results:\n", __func__);
+	fprintf(stderr, "	- Number of cycles seeds lookup: %llu\n", num_cycles);
+	fprintf(stderr, "	- Number of instructions seeds lookup: %llu\n", num_instr);
+	fprintf(stderr, "	- IPC: %0.2f\n", num_instr*1.0/num_cycles);
 
 	// Display the program statistics
 	if (mm_verbose >= 3) {
@@ -681,5 +697,8 @@ int main(int argc, char *argv[])
 			fprintf(stderr, " %s", argv[i]);
 		fprintf(stderr, "\n[M::%s] Real time: %.3f sec; CPU: %.3f sec; Peak RSS: %.3f GB\n", __func__, realtime() - mm_realtime0, cputime(), peakrss() / 1024.0 / 1024.0 / 1024.0);
 	}
+
+	free(num_collisions_per_access);
+	perf_close();
 	return 0;
 }
