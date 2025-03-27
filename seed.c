@@ -40,7 +40,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 	// [metrics] - minimizers information
 	mm_metrics *mm_info = (mm_metrics*)malloc(mv->n * sizeof(mm_metrics));
 
-#ifdef COLLECT_METRICS
+#ifdef COLLECT_MMINFO
 	char seq[100];
 	int64_t found, num_matches;
 	
@@ -55,6 +55,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 
 	// Headers of the file
 	fprintf(mm_file, "%d distinct minimizers\nSequence,Key,Accesses,Matches,Collisions,Found\n", mv->n);
+	
 #endif
 
 	// iterate over the minimizers of the query (mv)
@@ -70,7 +71,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		cr = mm_idx_get(mi, p->x>>8, &t, thread_index, &mm_info[i]);
 
 		// t: number of minimizers in the reference index (positions)
-#ifdef COLLECT_METRICS
+#ifdef COLLECT_MMINFO
 		// Information for the seed's file
 		if (t == 0){
 			found = 0;
@@ -102,7 +103,7 @@ mm_seed_t *mm_seed_collect_all(void *km, const mm_idx_t *mi, const mm128_v *mv, 
 		if (i < mv->n - 1 && p->x>>8 == mv->a[i + 1].x>>8) q->is_tandem = 1;
 	}
 
-#ifdef COLLECT_METRICS
+#ifdef COLLECT_MMINFO
 	// Close the file
 	fclose(mm_file);
 #endif

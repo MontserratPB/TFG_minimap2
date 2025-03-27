@@ -1,10 +1,11 @@
 # Custom macros
 PRINT_COLLECT_METRICS=-DCOLLECT_METRICS
+PRINT_COLLECT_MMINFO=-DCOLLECT_MMINFO
 
 
 
-CFLAGS=		-g -Wall -O2 -Wc++-compat #-Wextra
-CPPFLAGS=	-DHAVE_KALLOC $(PRINT_COLLECT_METRICS)
+CFLAGS=		-g -Wall -O2 -Wc++-compat #-Wextra 
+CPPFLAGS=	-DHAVE_KALLOC $(PRINT_COLLECT_METRICS) $(PRINT_COLLECT_MMINFO)
 INCLUDES=
 OBJS=		kthread.o kalloc.o metrics.o misc.o bseq.o sketch.o sdust.o options.o index.o \
 			lchain.o align.o hit.o seed.o map.o format.o pe.o esterr.o splitidx.o \
