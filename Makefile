@@ -1,7 +1,10 @@
 # Custom macros
-PRINT_COLLECT_METRICS=-DCOLLECT_METRICS
-#PRINT_COLLECT_MMINFO=-DCOLLECT_MMINFO
-
+ifeq ($(metrics), 1)
+	PRINT_COLLECT_METRICS=-DCOLLECT_METRICS
+endif
+ifeq ($(mm_info), 1)
+	PRINT_COLLECT_MMINFO=-DCOLLECT_MMINFO
+endif
 
 
 CFLAGS=		-g -Wall -O2 -Wc++-compat #-Wextra 
@@ -12,7 +15,7 @@ OBJS=		kthread.o kalloc.o metrics.o misc.o bseq.o sketch.o sdust.o options.o ind
 			ksw2_ll_sse.o easyperf.o
 PROG=		minimap2
 PROG_EXTRA=	sdust minimap2-lite
-LIBS=		-lm -lz -lpthread
+LIBS=		-lm -lz -lpthread 
 
 ifneq ($(aarch64),)
 	arm_neon=1

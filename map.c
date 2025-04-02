@@ -179,9 +179,11 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 #ifdef COLLECT_METRICS
 	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
 	uint64_t time = __rdtsc();
+	uint64_t start[num_counters], end[num_counters];
 
-	uint64_t start[2], end[2];
-	perf_read_all(start);
+	if (group_counters != -1){
+		perf_read_all(start);
+	}
 #endif
 	// mi: reference index, mv: minimizers of the query
 	int i, n_m;
@@ -224,9 +226,37 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 
 #ifdef COLLECT_METRICS
 	// Perf profiling [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	perf_read_all(end);
-	cycles[thread_index] += end[0] - start[0];
-	instructions[thread_index] += end[1] - start[1];
+	if (group_counters != -1){
+		perf_read_all(end);
+		switch (group_counters)
+		{
+		case 0:
+			cycles[thread_index] += end[0] - start[0];
+			instructions[thread_index] += end[1] - start[1];
+			all_loads[thread_index] += end[2] - start[2];
+			all_stores[thread_index] += end[3] - start[3];	
+			break;
+		case 1:
+			llc_references[thread_index] += end[0] - start[0];
+			llc_misses[thread_index] += end[1] - start[1];
+			cache_references[thread_index] += end[2] - start[2];
+			cache_misses[thread_index] += end[3] - start[3];
+			break;
+		case 2:
+			branch_instructions[thread_index] += end[0] - start[0];
+			branch_misses[thread_index] += end[1] - start[1];
+			retired_branch_instructions[thread_index] += end[2] - start[2];
+			mispredicted_branch_instructions[thread_index] += end[3] - start[3];
+			break;
+		case 3:
+			stlb_miss_loads[thread_index] += end[0] - start[0];
+			stlb_miss_stores[thread_index] += end[1] - start[1];
+			break;
+		default:
+			break;
+		}
+	}
+
 	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
 	// Obtain the time taken for the lookup of the seeding
 	uint64_t exec_time = (__rdtsc() - time);

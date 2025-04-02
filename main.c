@@ -152,7 +152,7 @@ int main(int argc, char *argv[])
 	proc_freq = __rdtsc() - tim;
 
 	// String containing all the short-form options that minimap2 accepts (if an option requires an argument, a colon is added after the option)
-	const char *opt_str = "2aSDw:k:K:t:r:f:Vv:g:G:I:d:XT:s:x:Hcp:M:n:z:A:B:b:O:E:m:N:Qu:R:hF:LC:yYPo:e:U:J:";
+	const char *opt_str = "2aSDw:k:K:t:r:f:Vv:g:G:I:d:XT:s:x:Hcp:M:n:z:A:B:b:O:E:m:N:Qu:R:l:hF:LC:yYPo:e:U:J:";
 	ketopt_t o = KETOPT_INIT;
 	mm_mapopt_t opt;
 	mm_idxopt_t ipt;
@@ -222,6 +222,7 @@ int main(int argc, char *argv[])
 		else if (c == 'K') opt.mini_batch_size = mm_parse_num(o.arg);
 		else if (c == 'e') opt.occ_dist = mm_parse_num(o.arg);
 		else if (c == 'R') rg = o.arg;
+		else if (c == 'l') group_counters = atoi(o.arg);
 		else if (c == 'h') fp_help = stdout;
 		else if (c == '2') opt.flag |= MM_F_2_IO_THREADS;
 		else if (c == 'J') {
@@ -468,15 +469,39 @@ int main(int argc, char *argv[])
 	// ---------------------------------------------------------------------------------------------------
 
 	// INITIALIZATIONS
-	set_num_threads(n_threads);	// Set the number of threads to be used
 	if (remove("minimizers_output.csv") == 0) {
 		fprintf(stderr, "[minimizers_output.csv] File deleted successfully\n");
 	} else {
-		fprintf(stderr, "[ERROR] deleting the file -> minimizers_output.csv\n");
+		fprintf(stderr, "[M::main] deleting the file -> minimizers_output.csv\n");
 	}
 	// perf profiling
-	perf_init(2, EV_CYCLES, EV_INSTR);
+	switch (group_counters)
+	{
+	case 0:
+		set_metrics_values(n_threads, 4);	// Set the number of threads to be used and the number of counters 
+		perf_init(num_counters, EV_CYCLES, EV_INSTR, MEM_INST_RETIRED_ALL_LOADS, MEM_INST_RETIRED_ALL_STORES);
 
+		break;
+	case 1:
+		set_metrics_values(n_threads, 4);	// Set the number of threads to be used and the number of counters 
+		perf_init(num_counters, LLC_REFERENCES, LLC_MISSES, CACHE_REFERENCES, CACHE_MISSES);
+
+		break;
+	case 2:
+		set_metrics_values(n_threads, 4);	// Set the number of threads to be used and the number of counters 
+		perf_init(num_counters, BRANCH_INSTRUCTIONS, BRANCH_MISSES, BRANCH_INSTRUCTIONS_RETIRED, MISPREDICTED_BRANCH_RETIRED);
+		break;
+	case 3:
+		set_metrics_values(n_threads, 4);	// Set the number of threads to be used and the number of counters 
+		perf_init(num_counters, MEM_INST_RETIRED_STLB_MISS_LOADS, MEM_INST_RETIRED_STLB_MISS_STORES);
+		break;
+	case -1:
+		break;	
+	default:
+		fprintf(stderr, "[ERROR] \033[1;31m invalid value for the group_counters variable\033[0m\n");
+		return 1;
+		break;
+	}
 
 	while ((mi = mm_idx_reader_read(idx_rdr, n_threads)) != 0) {
 		int ret;
@@ -602,6 +627,14 @@ int main(int argc, char *argv[])
 	// ---------------------------------------------------------------------------------------------------
 	// ---------------------------------------------- METRICS --------------------------------------------
 	// ---------------------------------------------------------------------------------------------------
+	// Open the file to write the metrics information
+	char filename[256]; 
+	sprintf(filename, "mm2_metrics_g%d_output.csv", group_counters); 
+	FILE *metrics_file = fopen(filename, "w"); 
+    if (metrics_file == NULL) {
+        fprintf(stderr, "Error: The metrics file could not be opened for writing.\n");
+        return NULL;
+    }
 	// Obtain and display the metrics
 	int used_threads = 0;
 	int total_index_accesses = 0;
@@ -629,6 +662,18 @@ int main(int argc, char *argv[])
 	// Profiling
 	uint64_t num_cycles = 0;
 	uint64_t num_instr = 0;
+	uint64_t num_all_loads = 0;
+	uint64_t num_all_stores = 0;
+	uint64_t num_llc_references = 0;
+	uint64_t num_llc_misses = 0;
+	uint64_t num_cache_references = 0;
+	uint64_t num_cache_misses = 0;
+	uint64_t num_branch_instr = 0;
+	uint64_t num_branch_misses = 0;
+	uint64_t num_retired_branch_instr = 0;
+	uint64_t num_mispredicted_branch_instr = 0;
+	uint64_t num_stlb_miss_loads = 0;
+	uint64_t num_stlb_miss_stores = 0;
 
 	// Iterate over the threads
 	for (i=0; i<max_num_threads; i++) {
@@ -655,6 +700,18 @@ int main(int argc, char *argv[])
 
 			num_cycles += cycles[i];
 			num_instr += instructions[i];
+			num_all_loads += all_loads[i];
+			num_all_stores += all_stores[i];
+			num_llc_references += llc_references[i];
+			num_llc_misses += llc_misses[i];
+			num_cache_references += cache_references[i];
+			num_cache_misses += cache_misses[i];
+			num_branch_instr += branch_instructions[i];
+			num_branch_misses += branch_misses[i];
+			num_retired_branch_instr += retired_branch_instructions[i];
+			num_mispredicted_branch_instr += mispredicted_branch_instructions[i];
+			num_stlb_miss_loads += stlb_miss_loads[i];
+			num_stlb_miss_stores += stlb_miss_stores[i];
 		};	
 		total_mm += total_num_mm[i];
 	}
@@ -666,28 +723,45 @@ int main(int argc, char *argv[])
 	}
 
 	// Display the metrics
-	fprintf(stderr, "[M::%s] Metrics results:\n", __func__);
-	fprintf(stderr, "	- Num_threads: %d\n", max_num_threads);
-	fprintf(stderr, "	- Used threads: %d\n\n", used_threads);
-	fprintf(stderr, "	- Total number of accesses to the index: %d\n\n", total_index_accesses);
-	fprintf(stderr, "	- Total number of collisions: %d\n", total_collisions);
-	fprintf(stderr, "	- Avg collisions per access: %.2f\n", avg_collisions_per_access);
-	fprintf(stderr, "	- Total number of accesses without collisions: %d\n", total_accesses_wo_collisions);
-	fprintf(stderr, "	- Total number of accesses with 1 collision: %d\n", total_accesses_w1_collision);
-	fprintf(stderr, "	- Total number of accesses with 2 to 3 collisions: %d\n", total_accesses_w2to3_collisions);
-	fprintf(stderr, "	- Total number of accesses with 4 to 7 collisions: %d\n", total_accesses_w4to7_collisions);
-	fprintf(stderr, "	- Total number of accesses with 8 to 15 collisions: %d\n", total_accesses_w8to15_collisions);
-	fprintf(stderr, "	- Total number of accesses with 16 to 31 collisions: %d\n", total_accesses_w16to31_collisions);
-	fprintf(stderr, "	- Total number of accesses with 32 or more collisions: %d\n\n", total_accesses_w32andmore_collisions);
-	fprintf(stderr, "	- Total number of exact matches: %d\n", total_exact_matches);
-	fprintf(stderr, "	- Total number of minimizers: %d\n", total_mm);
-	fprintf(stderr, "	- Total number of minimizers matched: %d\n\n", total_mm_matched);
-	fprintf(stderr, "	- Avg execution time seeding: %0.2f sec\n", avg_exec_time_seeding*1.0/proc_freq);	
-	fprintf(stderr, "	- Avg execution time for seeds lookup: %0.2f sec\n\n", avg_exec_time_lookup*1.0/proc_freq);
-	fprintf(stderr, " [M::%s] Profiling results:\n", __func__);
-	fprintf(stderr, "	- Number of cycles seeds lookup: %llu\n", num_cycles);
-	fprintf(stderr, "	- Number of instructions seeds lookup: %llu\n", num_instr);
-	fprintf(stderr, "	- IPC: %0.2f\n", num_instr*1.0/num_cycles);
+	fprintf(metrics_file, "[M::%s] Metrics results:\n", __func__);
+	fprintf(metrics_file, "Num_threads,%d\n", max_num_threads);
+	fprintf(metrics_file, "Used threads,%d\n\n", used_threads);
+	fprintf(metrics_file, "Total number of accesses to the index,%d\n\n", total_index_accesses);
+	fprintf(metrics_file, "Total number of collisions,%d\n", total_collisions);
+	fprintf(metrics_file, "Avg collisions per access,%.2f\n", avg_collisions_per_access);
+	fprintf(metrics_file, "Total number of accesses without collisions,%d\n", total_accesses_wo_collisions);
+	fprintf(metrics_file, "Total number of accesses with 1 collision,%d\n", total_accesses_w1_collision);
+	fprintf(metrics_file, "Total number of accesses with 2 to 3 collisions,%d\n", total_accesses_w2to3_collisions);
+	fprintf(metrics_file, "Total number of accesses with 4 to 7 collisions,%d\n", total_accesses_w4to7_collisions);
+	fprintf(metrics_file, "Total number of accesses with 8 to 15 collisions,%d\n", total_accesses_w8to15_collisions);
+	fprintf(metrics_file, "Total number of accesses with 16 to 31 collisions,%d\n", total_accesses_w16to31_collisions);
+	fprintf(metrics_file, "Total number of accesses with 32 or more collisions,%d\n\n", total_accesses_w32andmore_collisions);
+	fprintf(metrics_file, "Total number of exact matches,%d\n", total_exact_matches);
+	fprintf(metrics_file, "Total number of minimizers,%d\n", total_mm);
+	fprintf(metrics_file, "Total number of minimizers matched,%d\n\n", total_mm_matched);
+	fprintf(metrics_file, "Avg execution time seeding,%0.2f sec\n", avg_exec_time_seeding*1.0/proc_freq);	
+	fprintf(metrics_file, "Avg execution time for seeds lookup,%0.2f sec\n\n", avg_exec_time_lookup*1.0/proc_freq);
+	fprintf(metrics_file, "[M::%s] Profiling results:\n", __func__);
+	fprintf(metrics_file, "Number of cycles seeds lookup,%llu\n", num_cycles);
+	fprintf(metrics_file, "Number of instructions seeds lookup,%llu\n", num_instr);
+	fprintf(metrics_file, "Loads in seeds lookup,%llu\n", num_all_loads);
+	fprintf(metrics_file, "Stores in seeds lookup,%llu\n", num_all_stores);
+	fprintf(metrics_file, "LLC references in seeds lookup,%llu\n", num_llc_references);
+	fprintf(metrics_file, "LLC misses in seeds lookup,%llu\n", num_llc_misses);
+	fprintf(metrics_file, "Cache references in seeds lookup,%llu\n", num_cache_references);
+	fprintf(metrics_file, "Cache misses in seeds lookup,%llu\n", num_cache_misses);
+	fprintf(metrics_file, "Branch instructions in seeds lookup,%llu\n", num_branch_instr);
+	fprintf(metrics_file, "Branch misses in seeds lookup,%llu\n", num_branch_misses);
+	fprintf(metrics_file, "Retired branch instructions,%llu\n", num_retired_branch_instr);
+	fprintf(metrics_file, "Mispredicted branch instructions,%llu\n", num_mispredicted_branch_instr);
+	fprintf(metrics_file, "STLB load misses in seeds lookup,%llu\n", num_stlb_miss_loads);
+	fprintf(metrics_file, "STLB store misses in seeds lookup,%llu\n\n", num_stlb_miss_stores);
+
+	fprintf(metrics_file, "IPC,%0.2f\n", num_instr*1.0/num_cycles);
+	fprintf(metrics_file, "LLC miss rate,%0.2f\n", (num_llc_misses)*1.0/num_llc_references);
+	fprintf(metrics_file, "Cache miss rate,%0.2f\n", (num_cache_misses)*1.0/num_cache_references);
+	fprintf(metrics_file, "Misprediction rate,%0.2f\n", (num_branch_misses)*1.0/num_branch_instr);
+	fprintf(metrics_file, "Retired misprediction rate,%0.2f\n", (num_mispredicted_branch_instr)*1.0/num_retired_branch_instr);
 
 	// Display the program statistics
 	if (mm_verbose >= 3) {
@@ -696,9 +770,10 @@ int main(int argc, char *argv[])
 		for (i = 0; i < argc; ++i)
 			fprintf(stderr, " %s", argv[i]);
 		fprintf(stderr, "\n[M::%s] Real time: %.3f sec; CPU: %.3f sec; Peak RSS: %.3f GB\n", __func__, realtime() - mm_realtime0, cputime(), peakrss() / 1024.0 / 1024.0 / 1024.0);
+		fprintf(metrics_file, "\n[M::%s] Program statistics:\nReal time,%.3f sec\nCPU,%.3f sec\nPeak RSS,%.3f GB\n", __func__, realtime() - mm_realtime0, cputime(), peakrss() / 1024.0 / 1024.0 / 1024.0);
 	}
 
 	free(num_collisions_per_access);
-	perf_close();
+	if (group_counters != -1) perf_close();
 	return 0;
 }

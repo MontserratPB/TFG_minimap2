@@ -1,0 +1,49 @@
+[M::main] Metrics results:
+Num_threads                                        , 1
+Used threads                                       , 1
+
+Total number of accesses to the index              , 35461903
+
+Total number of collisions                         , 0
+Avg collisions per access                          , 0.00
+Total number of accesses without collisions        , 0
+Total number of accesses with 1 collision          , 0
+Total number of accesses with 2 to 3 collisions    , 0
+Total number of accesses with 4 to 7 collisions    , 0
+Total number of accesses with 8 to 15 collisions   , 0
+Total number of accesses with 16 to 31 collisions  , 0
+Total number of accesses with 32 or more collisions, 0
+
+Total number of exact matches                      , 0
+Total number of minimizers                         , 0
+Total number of minimizers matched                 , 0
+
+Avg execution time seeding                         , 33.64 sec
+Avg execution time for seeds lookup                , 23.53 sec
+
+[M::main] Profiling results:
+Number of cycles seeds lookup                      , 70552491869
+Number of instructions seeds lookup                , 70824011858
+Loads in seeds lookup                              , 21448882911
+Stores in seeds lookup                             , 16633070082
+LLC references in seeds lookup                     , 2741041309
+LLC misses in seeds lookup                         , 1281155987
+Cache references in seeds lookup                   , 2727428631
+Cache misses in seeds lookup                       , 1280639482
+Branch instructions in seeds lookup                , 10434454077
+Branch misses in seeds lookup                      , 247620148
+Retired branch instructions                        , 10434398303
+Mispredicted branch instructions                   , 247495777
+STLB load misses in seeds lookup                   , 100483205
+STLB store misses in seeds lookup                  , 602114
+
+IPC                                                , 1.0
+LLC miss rate                                      , 0.47
+Cache miss rate                                    , 0.47
+Misprediction rate                                 , 0.02
+Retired misprediction rate                         , 0.02
+
+[M::main] Program statistics:
+Real time                                          , 110.121 sec
+CPU                                                , 110.026 sec
+Peak RSS                                           , 1.599 GB
