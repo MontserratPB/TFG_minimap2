@@ -146,8 +146,8 @@ void kt_pipeline(int n_threads, void *(*func)(void*, int, void*), void *shared_d
 	aux.func = func;
 	aux.shared = shared_data;
 	aux.index = 0;
-	pthread_mutex_init(&aux.mutex, 0);
-	pthread_cond_init(&aux.cv, 0);
+	//pthread_mutex_init(&aux.mutex, 0);
+	//pthread_cond_init(&aux.cv, 0);
 
 	aux.workers = (ktp_worker_t*)calloc(n_threads, sizeof(ktp_worker_t));
 	for (i = 0; i < n_threads; ++i) {
@@ -156,11 +156,24 @@ void kt_pipeline(int n_threads, void *(*func)(void*, int, void*), void *shared_d
 		w->index = aux.index++;
 	}
 
-	tid = (pthread_t*)calloc(n_threads, sizeof(pthread_t));
-	for (i = 0; i < n_threads; ++i) pthread_create(&tid[i], 0, ktp_worker, &aux.workers[i]);
-	for (i = 0; i < n_threads; ++i) pthread_join(tid[i], 0);
-	free(tid); free(aux.workers);
+	//tid = (pthread_t*)calloc(n_threads, sizeof(pthread_t));
+	//for (i = 0; i < n_threads; ++i) pthread_create(&tid[i], 0, ktp_worker, &aux.workers[i]);
+	//for (i = 0; i < n_threads; ++i) pthread_join(tid[i], 0);
+	//free(tid); 
+	// Single-threaded execution
+    for (i = 0; i < n_threads; ++i) {
+        ktp_worker_t *w = &aux.workers[i];
+        while (w->step < aux.n_steps) {
+            // Call the function directly for each step
+            w->data = aux.func(aux.shared, w->step, w->step ? w->data : 0);
 
-	pthread_mutex_destroy(&aux.mutex);
-	pthread_cond_destroy(&aux.cv);
+            // Update the step
+            w->step = w->step == aux.n_steps - 1 || w->data ? (w->step + 1) % aux.n_steps : aux.n_steps;
+            if (w->step == 0) w->index = aux.index++;
+        }
+    }
+	free(aux.workers);
+
+	//pthread_mutex_destroy(&aux.mutex);
+	//pthread_cond_destroy(&aux.cv);
 }

@@ -492,10 +492,11 @@ int main(int argc, char *argv[])
 		perf_init(num_counters, BRANCH_INSTRUCTIONS, BRANCH_MISSES, BRANCH_INSTRUCTIONS_RETIRED, MISPREDICTED_BRANCH_RETIRED);
 		break;
 	case 3:
-		set_metrics_values(n_threads, 4);	// Set the number of threads to be used and the number of counters 
+		set_metrics_values(n_threads, 2);	// Set the number of threads to be used and the number of counters 
 		perf_init(num_counters, MEM_INST_RETIRED_STLB_MISS_LOADS, MEM_INST_RETIRED_STLB_MISS_STORES);
 		break;
 	case -1:
+		set_metrics_values(n_threads, 0);
 		break;	
 	default:
 		fprintf(stderr, "[ERROR] \033[1;31m invalid value for the group_counters variable\033[0m\n");
