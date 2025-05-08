@@ -92,7 +92,7 @@ const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n, long thr
 	if (h == 0) return 0;
 
 	// look up minimizer in the hash table -> return k: the index of the minimizer
-#ifdef COLLECT_METRICS
+#if defined(COLLECT_METRICS) || defined(TOPDOWN)
 	// Store the times we access the reference index
 	if (!accessed[thread_index] && num_index_accesses[thread_index] == 0) {
 		accessed[thread_index] = true;

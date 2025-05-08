@@ -10,6 +10,7 @@
 #include "bseq.h"
 #include "khash.h"
 #include "easyperf.h"
+#include "perf_profiler.h"
 
 static inline unsigned long long __rdtsc(void)
 {
@@ -185,6 +186,10 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 		perf_read_all(start);
 	}
 #endif
+#ifdef TOPDOWN
+	// Perf profiling to obtain the topdown plot [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	PerfCounters counters = start_profiling();
+#endif
 	// mi: reference index, mv: minimizers of the query
 	int i, n_m;
 	mm_seed_t *m;
@@ -261,6 +266,21 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 	// Obtain the time taken for the lookup of the seeding
 	uint64_t exec_time = (__rdtsc() - time);
 	exec_real_time_lookup[thread_index] += exec_time;	// store the time taken for the lookup of the seeding [metrics]
+#endif
+
+#ifdef TOPDOWN
+	// Perf profiling to obtain the topdown plot [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	uint64_t results[8] = {0};
+	stop_profiling("collect_seed_hits", counters, results);
+	//fprintf(stderr, "mem_slots: %llu\n", results[7]);
+	td_counters[thread_index].cycles += results[0];
+	td_counters[thread_index].instructions += results[1];
+	td_counters[thread_index].cache_misses += results[2];
+	td_counters[thread_index].slots += results[3];
+	td_counters[thread_index].uops_retired += results[4];
+	td_counters[thread_index].backend_slots += results[5];
+	td_counters[thread_index].bad_spec_slots += results[6];
+	td_counters[thread_index].memory_slots += results[7];
 #endif
 
 	return a;
