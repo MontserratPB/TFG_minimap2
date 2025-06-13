@@ -1,43 +1,46 @@
 // metrics.c
 #include "metrics.h"
 #include <stdbool.h>
+#include <stdint.h>
 
 // Get the number of threads
 int max_num_threads;
 
 // Global arrays for metrics
 bool* accessed;
-int* num_collisions;
-int* accesses_wo_collisions; 
-int* accesses_w1_collision; 
-int* accesses_w2to3_collisions; 
-int* accesses_w4to7_collisions;
-int* accesses_w8to15_collisions;
-int* accesses_w16to31_collisions;
-int* accesses_w32andmore_collisions;
-int* num_index_accesses;
-int* num_exact_matches;
-int* num_mm_matched;
-int* total_num_mm;
-__uint64_t* exec_real_time_seeding;
-__uint64_t* exec_real_time_lookup;
+uint64_t* num_collisions;
+uint64_t* accesses_wo_collisions; 
+uint64_t* accesses_w1_collision; 
+uint64_t* accesses_w2to3_collisions; 
+uint64_t* accesses_w4to7_collisions;
+uint64_t* accesses_w8to15_collisions;
+uint64_t* accesses_w16to31_collisions;
+uint64_t* accesses_w32andmore_collisions;
+uint64_t* num_index_accesses;
+uint64_t* num_exact_matches;
+uint64_t* num_mm_matched;
+uint64_t* total_num_mm;
+uint64_t* exec_real_time_seeding;
+uint64_t* exec_real_time_lookup;
+uint64_t* exec_real_time_chaining;
+uint64_t* exec_real_time_alignment;
 
 int num_counters;
 int group_counters;
-__uint64_t* cycles;
-__uint64_t* instructions;
-__uint64_t* all_loads;
-__uint64_t* all_stores;
-__uint64_t* llc_references;
-__uint64_t* llc_misses;
-__uint64_t* cache_references;
-__uint64_t* cache_misses;
-__uint64_t* branch_instructions;
-__uint64_t* branch_misses;
-__uint64_t* retired_branch_instructions;
-__uint64_t* mispredicted_branch_instructions;
-__uint64_t* stlb_miss_loads;
-__uint64_t* stlb_miss_stores;
+uint64_t* cycles;
+uint64_t* instructions;
+uint64_t* all_loads;
+uint64_t* all_stores;
+uint64_t* llc_references;
+uint64_t* llc_misses;
+uint64_t* cache_references;
+uint64_t* cache_misses;
+uint64_t* branch_instructions;
+uint64_t* branch_misses;
+uint64_t* retired_branch_instructions;
+uint64_t* mispredicted_branch_instructions;
+uint64_t* stlb_miss_loads;
+uint64_t* stlb_miss_stores;
 
 // Topdown metrics
 TopdownCounters* td_counters;
@@ -46,34 +49,36 @@ void set_metrics_values(int num_threads, int n_counters) {
     max_num_threads = num_threads;
     num_counters = n_counters;
     accessed = (bool*)malloc(max_num_threads * sizeof(bool));
-    num_collisions = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_wo_collisions = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w1_collision = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w2to3_collisions = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w4to7_collisions = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w8to15_collisions = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w16to31_collisions = (int*)malloc(max_num_threads * sizeof(int));
-    accesses_w32andmore_collisions = (int*)malloc(max_num_threads * sizeof(int));
-    num_index_accesses = (int*)malloc(max_num_threads * sizeof(int));
-    num_exact_matches = (int*)malloc(max_num_threads * sizeof(int));
-    num_mm_matched = (int*)malloc(max_num_threads * sizeof(int));
-    total_num_mm = (int*)malloc(max_num_threads * sizeof(int));
-    exec_real_time_seeding = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    exec_real_time_lookup = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    cycles = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    all_loads = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    all_stores = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    llc_references = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    llc_misses = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    cache_references = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    cache_misses = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    branch_instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    branch_misses = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    retired_branch_instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    mispredicted_branch_instructions = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    stlb_miss_loads = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
-    stlb_miss_stores = (__uint64_t*)malloc(max_num_threads * sizeof(__uint64_t));
+    num_collisions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_wo_collisions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w1_collision = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w2to3_collisions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w4to7_collisions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w8to15_collisions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w16to31_collisions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    accesses_w32andmore_collisions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    num_index_accesses = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    num_exact_matches = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    num_mm_matched = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    total_num_mm = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    exec_real_time_seeding = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    exec_real_time_lookup = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    exec_real_time_chaining = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    exec_real_time_alignment = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    cycles = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    instructions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    all_loads = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    all_stores = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    llc_references = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    llc_misses = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    cache_references = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    cache_misses = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    branch_instructions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    branch_misses = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    retired_branch_instructions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    mispredicted_branch_instructions = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    stlb_miss_loads = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
+    stlb_miss_stores = (uint64_t*)malloc(max_num_threads * sizeof(uint64_t));
 
     // Initialize the topdown metrics arrays
     td_counters = (TopdownCounters*)malloc(max_num_threads * sizeof(TopdownCounters));
@@ -94,6 +99,8 @@ void set_metrics_values(int num_threads, int n_counters) {
         total_num_mm[i] = 0;
         exec_real_time_seeding[i] = 0;
         exec_real_time_lookup[i] = 0;
+        exec_real_time_chaining[i] = 0;
+        exec_real_time_alignment[i] = 0;
         accessed[i] = false;
         cycles[i] = 0;
         instructions[i] = 0;

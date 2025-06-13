@@ -177,19 +177,7 @@ static mm128_t *collect_seed_hits_heap(void *km, const mm_mapopt_t *opt, int max
 static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ, const mm_idx_t *mi, const char *qname, const mm128_v *mv, int qlen, int64_t *n_a, int *rep_len,
 								  int *n_mini_pos, uint64_t **mini_pos, long thread_index)
 {
-#ifdef COLLECT_METRICS
-	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	uint64_t time = __rdtsc();
-	uint64_t start[num_counters], end[num_counters];
 
-	if (group_counters != -1){
-		perf_read_all(start);
-	}
-#endif
-#ifdef TOPDOWN
-	// Perf profiling to obtain the topdown plot [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	PerfCounters counters = start_profiling();
-#endif
 	// mi: reference index, mv: minimizers of the query
 	int i, n_m;
 	mm_seed_t *m;
@@ -229,59 +217,7 @@ static mm128_t *collect_seed_hits(void *km, const mm_mapopt_t *opt, int max_occ,
 	// sorts the seed hits
 	radix_sort_128x(a, a + (*n_a));
 
-#ifdef COLLECT_METRICS
-	// Perf profiling [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	if (group_counters != -1){
-		perf_read_all(end);
-		switch (group_counters)
-		{
-		case 0:
-			cycles[thread_index] += end[0] - start[0];
-			instructions[thread_index] += end[1] - start[1];
-			all_loads[thread_index] += end[2] - start[2];
-			all_stores[thread_index] += end[3] - start[3];	
-			break;
-		case 1:
-			llc_references[thread_index] += end[0] - start[0];
-			llc_misses[thread_index] += end[1] - start[1];
-			cache_references[thread_index] += end[2] - start[2];
-			cache_misses[thread_index] += end[3] - start[3];
-			break;
-		case 2:
-			branch_instructions[thread_index] += end[0] - start[0];
-			branch_misses[thread_index] += end[1] - start[1];
-			retired_branch_instructions[thread_index] += end[2] - start[2];
-			mispredicted_branch_instructions[thread_index] += end[3] - start[3];
-			break;
-		case 3:
-			stlb_miss_loads[thread_index] += end[0] - start[0];
-			stlb_miss_stores[thread_index] += end[1] - start[1];
-			break;
-		default:
-			break;
-		}
-	}
 
-	// Lookup execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	// Obtain the time taken for the lookup of the seeding
-	uint64_t exec_time = (__rdtsc() - time);
-	exec_real_time_lookup[thread_index] += exec_time;	// store the time taken for the lookup of the seeding [metrics]
-#endif
-
-#ifdef TOPDOWN
-	// Perf profiling to obtain the topdown plot [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	uint64_t results[8] = {0};
-	stop_profiling("collect_seed_hits", counters, results);
-	//fprintf(stderr, "mem_slots: %llu\n", results[7]);
-	td_counters[thread_index].cycles += results[0];
-	td_counters[thread_index].instructions += results[1];
-	td_counters[thread_index].cache_misses += results[2];
-	td_counters[thread_index].slots += results[3];
-	td_counters[thread_index].uops_retired += results[4];
-	td_counters[thread_index].backend_slots += results[5];
-	td_counters[thread_index].bad_spec_slots += results[6];
-	td_counters[thread_index].memory_slots += results[7];
-#endif
 
 	return a;
 }
@@ -336,15 +272,15 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 		SEEDING: EXACT MATCHES
 		Look up the seeds in the hash table (index)
 	*/
-#ifdef COLLECT_METRICS
-	// Seeding execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
-	uint64_t time = __rdtsc();  // Get the current time in seconds
-#endif
 
 	// Collect minimizers from the query sequences
 	collect_minimizers(b->km, opt, mi, n_segs, qlens, seqs, &mv);
 	// Filter the minimizers based on their occurrence 
 	if (opt->q_occ_frac > 0.0f) mm_seed_mz_flt(b->km, &mv, opt->mid_occ, opt->q_occ_frac);
+#ifdef COLLECT_METRICS
+	// Seeding execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	uint64_t time = __rdtsc();  // Get the current time in seconds
+#endif
 	// Use the minimizers to find seed hits in the index, result stored in a
 	if (opt->flag & MM_F_HEAP_SORT) a = collect_seed_hits_heap(b->km, opt, opt->mid_occ, mi, qname, &mv, qlen_sum, &n_a, &rep_len, &n_mini_pos, &mini_pos, thread_index);
 	else a = collect_seed_hits(b->km, opt, opt->mid_occ, mi, qname, &mv, qlen_sum, &n_a, &rep_len, &n_mini_pos, &mini_pos, thread_index);
@@ -368,6 +304,10 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 
 	// CHAINING
 	// set max chaining gap on the query and the reference sequence
+#ifdef COLLECT_METRICS
+	// Chaining execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	time = __rdtsc();  // Get the current time in seconds
+#endif
 	if (is_sr)
 		max_chain_gap_qry = qlen_sum > opt->max_gap? qlen_sum : opt->max_gap;
 	else max_chain_gap_qry = opt->max_gap;
@@ -424,8 +364,21 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 	}
 	b->frag_gap = max_chain_gap_ref;
 	b->rep_len = rep_len;
+#ifdef COLLECT_METRICS
+	// Chaining execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	exec_time = __rdtsc() - time;
+	exec_real_time_chaining[thread_index] += exec_time;	// Store the time taken for chaining
+#endif
 
-	// ALIGN 
+	/*
+	*
+	*	ALIGNMENT
+	*
+	*/
+#ifdef COLLECT_METRICS
+	// Alignment execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	time = __rdtsc();  // Get the current time in seconds
+#endif
 	regs0 = mm_gen_regs(b->km, hash, qlen_sum, n_regs0, u, a, !!(opt->flag&MM_F_QSTRAND));
 	if (mi->n_alt) {
 		mm_mark_alt(mi, n_regs0, regs0);
@@ -462,6 +415,12 @@ void mm_map_frag(const mm_idx_t *mi, int n_segs, const int *qlens, const char **
 		if (n_segs == 2 && opt->pe_ori >= 0 && (opt->flag&MM_F_CIGAR))
 			mm_pair(b->km, max_chain_gap_ref, opt->pe_bonus, opt->a * 2 + opt->b, opt->a, qlens, n_regs, regs); // pairing
 	}
+
+#ifdef COLLECT_METRICS
+	// Alignment execution time [metrics]--------------------------------------------------------------------------------------------------------------------------------------------
+	exec_time = __rdtsc() - time;
+	exec_real_time_alignment[thread_index] += exec_time;	// Store the time taken for alignment
+#endif
 
 	kfree(b->km, mv.a);
 	kfree(b->km, a);

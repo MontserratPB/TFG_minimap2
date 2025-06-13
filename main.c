@@ -8,6 +8,7 @@
 #include "ketopt.h"
 #include "metrics.h"
 #include "easyperf.h"
+#include <unistd.h> // For access() and F_OK
 
 #ifdef __linux__
 #include <sys/resource.h>
@@ -504,6 +505,8 @@ int main(int argc, char *argv[])
 		break;
 	}
 
+	uint64_t ini_time = __rdtsc();
+	uint64_t exec_time_align_mm2 = 0;
 	while ((mi = mm_idx_reader_read(idx_rdr, n_threads)) != 0) {
 		int ret;
 		// The prebuilt index doesn't contain sequences
@@ -598,7 +601,7 @@ int main(int argc, char *argv[])
 			// The --frag option is set, the query files are mapped as fragments
 			ret = mm_map_file_frag(mi, argc - (o.ind + 1), (const char**)&argv[o.ind + 1], &opt, n_threads);
 		}
-
+		
 		// Destroy the index after the mapping is completed, ensuring that memory is properly managed
 		mm_idx_destroy(mi);
 
@@ -625,41 +628,58 @@ int main(int argc, char *argv[])
 		exit(EXIT_FAILURE);
 	}
 
+	uint64_t total_exec_time_mm2 = __rdtsc() - ini_time;	// Calculate the total execution time of the mm2 application
 	// ---------------------------------------------------------------------------------------------------
 	// ---------------------------------------------- METRICS --------------------------------------------
 	// ---------------------------------------------------------------------------------------------------
 	// Open the file to write the metrics information
 	char filename[256]; 
-	sprintf(filename, "mm2_metrics_g%d_output.csv", group_counters); 
+	int suffix = 0;
+
+	// Generate the file name
+	do {
+		if (suffix == 0) {
+			sprintf(filename, "GRCh38_mm2_metrics_g%d_output.csv", group_counters);
+		} else {
+			sprintf(filename, "GRCh38_mm2_metrics_g%d_output_%d.csv", group_counters, suffix);	// If exists, add an incremental suffix
+		}
+		suffix++;
+	} while (access(filename, F_OK) == 0); // Check if the file exists
+
 	FILE *metrics_file = fopen(filename, "w"); 
     if (metrics_file == NULL) {
         fprintf(stderr, "Error: The metrics file could not be opened for writing.\n");
         return NULL;
     }
+
 	// Obtain and display the metrics
-	int used_threads = 0;
-	int total_index_accesses = 0;
+	uint64_t used_threads = 0;
+	uint64_t total_index_accesses = 0;
 	// Collisions
-	int total_collisions = 0;
+	uint64_t total_collisions = 0;
 	float total_collisions_per_access = 0;
 	float avg_collisions_per_access = 0;
 	float* num_collisions_per_access = (float*)calloc(max_num_threads, sizeof(float));
-	int total_accesses_wo_collisions = 0;
-	int total_accesses_w1_collision = 0;
-	int total_accesses_w2to3_collisions = 0;
-	int total_accesses_w4to7_collisions = 0;
-	int total_accesses_w8to15_collisions = 0;
-	int total_accesses_w16to31_collisions = 0;
-	int total_accesses_w32andmore_collisions = 0;
+	uint64_t total_accesses_wo_collisions = 0;
+	uint64_t total_accesses_w1_collision = 0;
+	uint64_t total_accesses_w2to3_collisions = 0;
+	uint64_t total_accesses_w4to7_collisions = 0;
+	uint64_t total_accesses_w8to15_collisions = 0;
+	uint64_t total_accesses_w16to31_collisions = 0;
+	uint64_t total_accesses_w32andmore_collisions = 0;
 	// Matches
-	int total_exact_matches = 0;
-	int total_mm_matched = 0;
-	int total_mm = 0;
+	uint64_t total_exact_matches = 0;
+	uint64_t total_mm_matched = 0;
+	uint64_t total_mm = 0;
 	// Execution time
 	uint64_t total_exec_time = 0;
 	uint64_t avg_exec_time_seeding = 0;
 	uint64_t total_exec_time_lookup = 0;
 	uint64_t avg_exec_time_lookup = 0;
+	uint64_t total_exec_time_chaining = 0;
+	uint64_t avg_exec_time_chaining = 0;
+	uint64_t total_exec_time_alignment = 0;
+	uint64_t avg_exec_time_alignment = 0;
 	// Profiling
 	uint64_t num_cycles = 0;
 	uint64_t num_instr = 0;
@@ -694,7 +714,7 @@ int main(int argc, char *argv[])
 	td_metrics.frontend_bound = 0;
 	td_metrics.core_bound = 0;
 
-	fprintf(stderr, "Cycles counter: %llu\n", td_counters[0].cycles);
+	//fprintf(stderr, "Cycles counter: %llu\n", td_counters[0].cycles);
 
 	// Iterate over the threads
 	for (i=0; i<max_num_threads; i++) {
@@ -718,6 +738,8 @@ int main(int argc, char *argv[])
 			total_mm_matched += num_mm_matched[i];
 			total_exec_time += exec_real_time_seeding[i];
 			total_exec_time_lookup += exec_real_time_lookup[i];
+			total_exec_time_chaining += exec_real_time_chaining[i];
+			total_exec_time_alignment += exec_real_time_alignment[i];
 
 			num_cycles += cycles[i];
 			num_instr += instructions[i];
@@ -750,6 +772,8 @@ int main(int argc, char *argv[])
 		avg_collisions_per_access = total_collisions_per_access/used_threads;
 		avg_exec_time_seeding = total_exec_time/used_threads;
 		avg_exec_time_lookup = total_exec_time_lookup / used_threads;
+		avg_exec_time_chaining = total_exec_time_chaining / used_threads;
+		avg_exec_time_alignment = total_exec_time_alignment / used_threads;
 	}
 	// Calculate the topdown metrics
 	td_metrics.backend_bound = ((double)td_counters_acc.backend_slots) / ((double)td_counters_acc.slots) * 100.0;
@@ -761,23 +785,26 @@ int main(int argc, char *argv[])
 
 	// Display the metrics
 	fprintf(metrics_file, "[M::%s] Metrics results:\n", __func__);
-	fprintf(metrics_file, "Num_threads,%d\n", max_num_threads);
-	fprintf(metrics_file, "Used threads,%d\n\n", used_threads);
-	fprintf(metrics_file, "Total number of accesses to the index,%d\n\n", total_index_accesses);
-	fprintf(metrics_file, "Total number of collisions,%d\n", total_collisions);
+	fprintf(metrics_file, "Num_threads,%llu\n", max_num_threads);
+	fprintf(metrics_file, "Used threads,%llu\n\n", used_threads);
+	fprintf(metrics_file, "Total number of accesses to the index,%llu\n\n", total_index_accesses);
+	fprintf(metrics_file, "Total number of collisions,%llu\n", total_collisions);
 	fprintf(metrics_file, "Avg collisions per access,%.2f\n", avg_collisions_per_access);
-	fprintf(metrics_file, "Total number of accesses without collisions,%d\n", total_accesses_wo_collisions);
-	fprintf(metrics_file, "Total number of accesses with 1 collision,%d\n", total_accesses_w1_collision);
-	fprintf(metrics_file, "Total number of accesses with 2 to 3 collisions,%d\n", total_accesses_w2to3_collisions);
-	fprintf(metrics_file, "Total number of accesses with 4 to 7 collisions,%d\n", total_accesses_w4to7_collisions);
-	fprintf(metrics_file, "Total number of accesses with 8 to 15 collisions,%d\n", total_accesses_w8to15_collisions);
-	fprintf(metrics_file, "Total number of accesses with 16 to 31 collisions,%d\n", total_accesses_w16to31_collisions);
-	fprintf(metrics_file, "Total number of accesses with 32 or more collisions,%d\n\n", total_accesses_w32andmore_collisions);
-	fprintf(metrics_file, "Total number of exact matches,%d\n", total_exact_matches);
-	fprintf(metrics_file, "Total number of minimizers,%d\n", total_mm);
-	fprintf(metrics_file, "Total number of minimizers matched,%d\n\n", total_mm_matched);
+	fprintf(metrics_file, "Total number of accesses without collisions,%llu\n", total_accesses_wo_collisions);
+	fprintf(metrics_file, "Total number of accesses with 1 collision,%llu\n", total_accesses_w1_collision);
+	fprintf(metrics_file, "Total number of accesses with 2 to 3 collisions,%llu\n", total_accesses_w2to3_collisions);
+	fprintf(metrics_file, "Total number of accesses with 4 to 7 collisions,%llu\n", total_accesses_w4to7_collisions);
+	fprintf(metrics_file, "Total number of accesses with 8 to 15 collisions,%llu\n", total_accesses_w8to15_collisions);
+	fprintf(metrics_file, "Total number of accesses with 16 to 31 collisions,%llu\n", total_accesses_w16to31_collisions);
+	fprintf(metrics_file, "Total number of accesses with 32 or more collisions,%llu\n\n", total_accesses_w32andmore_collisions);
+	fprintf(metrics_file, "Total number of exact matches,%llu\n", total_exact_matches);
+	fprintf(metrics_file, "Total number of minimizers,%llu\n", total_mm);
+	fprintf(metrics_file, "Total number of minimizers matched,%llu\n\n", total_mm_matched);
 	fprintf(metrics_file, "Avg execution time seeding,%0.2f sec\n", avg_exec_time_seeding*1.0/proc_freq);	
-	fprintf(metrics_file, "Avg execution time for seeds lookup,%0.2f sec\n\n", avg_exec_time_lookup*1.0/proc_freq);
+	fprintf(metrics_file, "Avg execution time for seeds lookup,%0.2f sec\n", avg_exec_time_lookup*1.0/proc_freq);
+	fprintf(metrics_file, "Execution time for chaining minimap2,%0.2f sec\n", avg_exec_time_chaining*1.0/proc_freq);
+	fprintf(metrics_file, "Execution time for alignment minimap2,%0.2f sec\n", avg_exec_time_alignment*1.0/proc_freq);
+	fprintf(metrics_file, "Total execution time minimap2,%0.2f sec\n\n", total_exec_time_mm2*1.0/proc_freq);
 	fprintf(metrics_file, "[M::%s] Profiling results:\n", __func__);
 	fprintf(metrics_file, "Number of cycles seeds lookup,%llu\n", num_cycles);
 	fprintf(metrics_file, "Number of instructions seeds lookup,%llu\n", num_instr);
@@ -810,12 +837,12 @@ int main(int argc, char *argv[])
 	fprintf(metrics_file, "Bad spec slots,%llu\n", td_counters_acc.bad_spec_slots);
 	fprintf(metrics_file, "Memory slots,%llu\n\n", td_counters_acc.memory_slots);
 	fprintf(metrics_file, "Topdown metrics:\n");
-	fprintf(metrics_file, "Backend bound,%0.2f\n", td_metrics.backend_bound);
-	fprintf(metrics_file, "Bad spec,%0.2f\n", td_metrics.bad_spec);
-	fprintf(metrics_file, "Retiring,%0.2f\n", td_metrics.retiring);
-	fprintf(metrics_file, "Memory bound,%0.2f\n", td_metrics.memory_bound);
-	fprintf(metrics_file, "Frontend bound,%0.2f\n", td_metrics.frontend_bound);
-	fprintf(metrics_file, "Core bound,%0.2f\n", td_metrics.core_bound);
+	fprintf(metrics_file, "Useful work,%0.3f\n", td_metrics.retiring);
+	fprintf(metrics_file, "Bad speculation,%0.3f\n", td_metrics.bad_spec);
+	fprintf(metrics_file, "Frontend bound,%0.3f\n", td_metrics.frontend_bound);
+	fprintf(metrics_file, "Backend bound,%0.3f\n", td_metrics.backend_bound);
+	fprintf(metrics_file, "Memory bound,%0.3f\n", td_metrics.memory_bound);
+	fprintf(metrics_file, "Core bound,%0.3f\n", td_metrics.core_bound);
 	fprintf(metrics_file, "\n\n");
 
 	// Display the program statistics

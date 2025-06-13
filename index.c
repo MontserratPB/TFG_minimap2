@@ -83,6 +83,7 @@ void mm_idx_destroy(mm_idx_t *mi)
 
 const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n, long thread_index, mm_metrics *mm_info)
 {
+	//fprintf(stderr, "[M::%s] bucket_bits: %d\n", __func__, mi->b);
 	int mask = (1<<mi->b) - 1;	// mask to retrieve the bucket
 	khint_t k;
 	mm_idx_bucket_t *b = &mi->B[minier&mask];	// b is the bucket
@@ -120,14 +121,17 @@ const uint64_t *mm_idx_get(const mm_idx_t *mi, uint64_t minier, int *n, long thr
 
 void mm_idx_stat(const mm_idx_t *mi)
 {
-	int n = 0, n1 = 0;
+	int n = 0, n1 = 0, total_buckets = 0;
 	uint32_t i;
 	uint64_t sum = 0, len = 0;
 	fprintf(stderr, "[M::%s] kmer size: %d; skip: %d; is_hpc: %d; #seq: %d\n", __func__, mi->k, mi->w, mi->flag&MM_I_HPC, mi->n_seq);
 	for (i = 0; i < mi->n_seq; ++i)
 		len += mi->seq[i].len;
 	for (i = 0; i < 1U<<mi->b; ++i)
-		if (mi->B[i].h) n += kh_size((idxhash_t*)mi->B[i].h);
+		if (mi->B[i].h){
+		  n += kh_size((idxhash_t*)mi->B[i].h);
+		  total_buckets += kh_n_buckets((idxhash_t*)mi->B[i].h);
+		} 
 	for (i = 0; i < 1U<<mi->b; ++i) {
 		idxhash_t *h = (idxhash_t*)mi->B[i].h;
 		khint_t k;
@@ -140,6 +144,7 @@ void mm_idx_stat(const mm_idx_t *mi)
 	}
 	fprintf(stderr, "[M::%s::%.3f*%.2f] distinct minimizers: %d (%.2f%% are singletons); average occurrences: %.3lf; average spacing: %.3lf; total length: %ld\n",
 			__func__, realtime() - mm_realtime0, cputime() / (realtime() - mm_realtime0), n, 100.0*n1/n, (double)sum / n, (double)len / sum, (long)len);
+	fprintf(stderr, "[M::%s] Total buckets: %d; bucket_bits: %d\n", __func__, total_buckets, mi->b); // Imprimir el número total de buckets
 }
 
 int mm_idx_index_name(mm_idx_t *mi)
